@@ -15,14 +15,13 @@ const graph = new StateGraph(stateFormate)
     .addNode("ToolNode", TOOLNODE)
     .addEdge(START, "LLMNODE")
     .addEdge("LLMNODE", END)
-    .addConditionalEdges("LLMNode", (state) => {
+    .addConditionalEdges("LLMNODE", (state) => {
         const lastMessage = state.messages[state.messages.length - 1]
-        if (lastMessage.tool_calls && lastMessage.tool_calls.length > 0) {
-            return "ToolNode"
-        }
+        return lastMessage?.tool_calls?.length > 0 ? "ToolNode" : END
     },
-        ["ToolNode", "__end__"]
+        ["ToolNode", END]
     )
+    .addEdge("ToolNode", "LLMNODE")
     .compile()
 
 export default async function initGraph() {

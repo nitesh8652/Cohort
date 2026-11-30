@@ -1,5 +1,7 @@
-import { context, Tool } from "langchain";
-import * as z from zod
+import { tool } from "langchain";
+import * as z from "zod"
+import fs from "fs/promises"
+import path from "path"
 
 export const upsertFiles = tool(
     async function ({ files }) {
@@ -20,4 +22,33 @@ export const upsertFiles = tool(
     }
 )
 
-// export const deleteFilesTool = tool{}
+export const readFiles = tool(
+    async function ({files}){
+        const results = await Promise.all(files.map(async file=>{
+            const content = await fs.readFile(file.path, "utf-8")
+            return {path:file.path, content}
+        }))
+        return JSON.stringify(results)
+    },{
+        name:"readFiles",
+        description:"Read the content of multiple files at once",
+        schema:z.object({
+            files:z.object({
+                path:z.string().describe("absolute path of file to be read")
+            })
+        })
+    }   
+)
+
+
+export const listFiles = tool(
+    async function ({folder}){
+        const results = []
+        async function traverse(currentFolder){
+            const entries = await fs.readdir(currentFolder,{ withFileTypes:True})
+            for(const entry of entries){
+                const fullPath = `${}`
+            }
+        }
+    }
+)

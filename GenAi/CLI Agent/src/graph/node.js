@@ -1,22 +1,22 @@
 import { ChatGroq } from "@langchain/groq"
 import { getApiKey } from '../utils/file.utils.js'
 import { AIMessage } from 'langchain'
-import { upsertFiles } from "../tools/file.tools.js"
+import { upsertFiles, readFiles } from "../tools/file.tools.js"
 import * as fileTools from '../tools/file.tools.js'
 
 //node for state graph
 export async function LLMNODE(state) {
-    // const { apikey, error } = await getApiKey()
-    // if (error) throw new Error(error)
+    const { apikey, error } = await getApiKey()
+    if (error) throw new Error(error)
 
     const model = new ChatGroq({
         model: "openai/gpt-oss-120b",
         apiKey: apikey,
     })
 
-    const modelWithTool = model.bindTools([upsertFiles])
+    const modelWithTool = model.bindTools([upsertFiles, readFiles])
 
-    const stream = await model.stream(state.messages)
+    const stream = await modelWithTool.stream(state.messages)
 
     process.stdout.write("AI: ")
 
@@ -30,7 +30,7 @@ export async function LLMNODE(state) {
     return {
         messages: [
             ...state.messages,
-            new aiMessage
+             aiMessage
         ]
     }
 }   
@@ -39,7 +39,7 @@ export async function LLMNODE(state) {
 
 export async function TOOLNODE(state, config){
     const messages = state.messages
-    const lastMessage = state.messages[state.messages - 1]
+    const lastMessage = state.messages[state.messages.length - 1]
     const toolCalls = lastMessage.tool_calls
 
     const toolResults = await Promise.all(toolCalls.map(async toolCall =>{
