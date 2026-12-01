@@ -1,8 +1,9 @@
 import { ChatGroq } from "@langchain/groq"
 import { getApiKey } from '../utils/file.utils.js'
-import { AIMessage } from 'langchain'
-import { upsertFiles, readFiles } from "../tools/file.tools.js"
+import { AIMessage, tool, ToolMessage } from 'langchain'
+import { upsertFiles, readFiles, listFiles } from "../tools/file.tools.js"
 import * as fileTools from '../tools/file.tools.js'
+import rl from "../utils/readline.js"
 
 //node for state graph
 export async function LLMNODE(state) {
@@ -14,7 +15,7 @@ export async function LLMNODE(state) {
         apiKey: apikey,
     })
 
-    const modelWithTool = model.bindTools([upsertFiles, readFiles])
+    const modelWithTool = model.bindTools([upsertFiles, readFiles, listFiles])
 
     const stream = await modelWithTool.stream(state.messages)
 
@@ -42,10 +43,46 @@ export async function TOOLNODE(state, config){
     const lastMessage = state.messages[state.messages.length - 1]
     const toolCalls = lastMessage.tool_calls
 
-    const toolResults = await Promise.all(toolCalls.map(async toolCall =>{
-        return await fileTools[toolCall.name].invoke(toolCall)
-        
-    }))
+    const toolResults = []
+
+    for (const toolCall of toolCalls){
+        switch(toolCall.name){
+            case "upsertFiles": {
+                process.stdout.write(`[Tool]: updating/creating files ${toolCall.args.files.map(f => f.path).join(", ")}\n`)
+                const userInput = await rl.question("Do You Want to proceed? Y/N ")
+                const answer = userInput.trim().toLowerCase()
+                if (answer !== "y" && answer !== "yes") {
+                    process.stdout.write("Aborting \n")
+                    toolResults.push(new ToolMessage({
+                        content: "User aborted the file update",
+                        tool_call_id: toolCall.id
+                    }))
+                    break
+                }
+                toolResults.push(await fileTools.upsertFiles.invoke(toolCall))
+                break
+            }
+
+            case "readFiles":
+                process.stdout.write(`[Tool]: reading files\n`)
+                toolResults.push(await fileTools.readFiles.invoke(toolCall))
+                break
+
+            case "listFiles":
+                process.stdout.write(`[Tool]: listing files\n`)
+                toolResults.push(await fileTools.listFiles.invoke(toolCall))
+                break
+
+            default:
+                process.stdout.write(`[Tool]: unknown tool ${toolCall.name}\n`)
+                // every tool call needs a reply, or the next LLM call fails
+                toolResults.push(new ToolMessage({
+                    content: `Unknown tool: ${toolCall.name}`,
+                    tool_call_id: toolCall.id
+                }))
+                break
+        }
+    }
 
 
     return{

@@ -14,7 +14,6 @@ const graph = new StateGraph(stateFormate)
     .addNode("LLMNODE", LLMNODE)
     .addNode("ToolNode", TOOLNODE)
     .addEdge(START, "LLMNODE")
-    .addEdge("LLMNODE", END)
     .addConditionalEdges("LLMNODE", (state) => {
         const lastMessage = state.messages[state.messages.length - 1]
         return lastMessage?.tool_calls?.length > 0 ? "ToolNode" : END
