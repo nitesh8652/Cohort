@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* downbot design tokens — flat, solid colours only. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-paper: #f6f5f1;        /* app background */
+  --color-surface: #ffffff;      /* cards, inputs */
+  --color-ink: #16161a;          /* primary text */
+  --color-muted: #6b6a66;        /* secondary text */
+  --color-line: #e3e1da;         /* borders, dividers */
+  --color-accent: #2b3ae0;       /* brand / primary action */
+  --color-accent-strong: #1f2bb8;/* hover / pressed */
+  --color-accent-soft: #e8eafc;  /* tinted fills */
+  --color-danger: #c2352b;
+  --color-danger-soft: #fbecea;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-accent text-white;
+  }
+}
