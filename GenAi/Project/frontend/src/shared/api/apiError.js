@@ -18,7 +18,7 @@ export function toApiError(error) {
   if (!response) {
     return {
       status: null,
-      message: "Can't reach downbot right now. Check your connection and try again.",
+      message: "Can't reach talkin right now. Check your connection and try again.",
       fieldErrors: {},
     };
   }

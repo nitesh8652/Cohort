@@ -1,5 +1,6 @@
 import { Button } from "../../../../shared/ui/Button.jsx";
 import { Logo } from "../../../../shared/ui/Logo.jsx";
+import { ThemeToggle } from "../../../../shared/ui/ThemeToggle.jsx";
 import { useAuth, useCurrentUser } from "../../hooks/useAuth.js";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -18,6 +19,7 @@ export default function WelcomePage() {
         <div className="mx-auto flex h-20 max-w-5xl items-center justify-between px-6 sm:px-10">
           <Logo />
           <div className="flex items-center gap-4">
+            <ThemeToggle />
             <span
               aria-hidden="true"
               className="grid size-10 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent"
@@ -35,7 +37,7 @@ export default function WelcomePage() {
         <p className="text-sm font-medium text-accent">You're signed in</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Hello, {firstName}.</h1>
         <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">
-          Your downbot account is ready. Conversations with Gemini, ChatGPT and Claude are on the way.
+          Your talkin account is ready. Conversations with Gemini, ChatGPT and Claude are on the way.
         </p>
 
         <section className="mt-16 rounded-2xl border border-line bg-surface p-8 sm:p-10">

@@ -4,8 +4,20 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="downbot — one calm place to chat with Gemini, ChatGPT, Claude and more." />
-    <title>downbot</title>
+    <meta name="description" content="talkin — one calm place to chat with Gemini, ChatGPT, Claude and more." />
+    <title>talkin</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("downbot-theme");
+        const theme = savedTheme === "light" || savedTheme === "dark"
+          ? savedTheme
+          : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

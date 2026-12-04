@@ -1,19 +1,54 @@
 @import "tailwindcss";
 
-/* downbot design tokens — flat, solid colours only. */
+/* talkin design tokens — flat, solid colours only. */
+:root {
+  color-scheme: light;
+  --app-paper: #f6f5f1;
+  --app-surface: #ffffff;
+  --app-ink: #16161a;
+  --app-muted: #6b6a66;
+  --app-line: #e3e1da;
+  --app-accent: #2b3ae0;
+  --app-accent-strong: #1f2bb8;
+  --app-accent-soft: #e8eafc;
+  --app-accent-button-text: #ffffff;
+  --app-brand-panel: #2b3ae0;
+  --app-brand-panel-strong: #1f2bb8;
+  --app-danger: #c2352b;
+  --app-danger-soft: #fbecea;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-paper: #111216;
+  --app-surface: #1b1c22;
+  --app-ink: #f2f1f5;
+  --app-muted: #aaa9b3;
+  --app-line: #34353e;
+  --app-accent: #929bff;
+  --app-accent-strong: #737ff0;
+  --app-accent-soft: #2a2e50;
+  --app-accent-button-text: #111216;
+  --app-danger: #ff8e86;
+  --app-danger-soft: #402725;
+}
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  --color-paper: #f6f5f1;        /* app background */
-  --color-surface: #ffffff;      /* cards, inputs */
-  --color-ink: #16161a;          /* primary text */
-  --color-muted: #6b6a66;        /* secondary text */
-  --color-line: #e3e1da;         /* borders, dividers */
-  --color-accent: #2b3ae0;       /* brand / primary action */
-  --color-accent-strong: #1f2bb8;/* hover / pressed */
-  --color-accent-soft: #e8eafc;  /* tinted fills */
-  --color-danger: #c2352b;
-  --color-danger-soft: #fbecea;
+  --color-paper: var(--app-paper);        /* app background */
+  --color-surface: var(--app-surface);    /* cards, inputs */
+  --color-ink: var(--app-ink);            /* primary text */
+  --color-muted: var(--app-muted);        /* secondary text */
+  --color-line: var(--app-line);          /* borders, dividers */
+  --color-accent: var(--app-accent);      /* brand / primary action */
+  --color-accent-strong: var(--app-accent-strong); /* hover / pressed */
+  --color-accent-soft: var(--app-accent-soft);      /* tinted fills */
+  --color-accent-button-text: var(--app-accent-button-text);
+  --color-brand-panel: var(--app-brand-panel);
+  --color-brand-panel-strong: var(--app-brand-panel-strong);
+  --color-danger: var(--app-danger);
+  --color-danger-soft: var(--app-danger-soft);
 }
 
 @layer base {
@@ -25,6 +60,7 @@
 
   body {
     @apply bg-paper font-sans text-ink antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   ::selection {

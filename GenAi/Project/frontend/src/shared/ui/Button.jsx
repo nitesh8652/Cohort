@@ -1,7 +1,7 @@
 import { Spinner } from "./Spinner.jsx";
 
 const VARIANTS = {
-  primary: "bg-accent text-white hover:bg-accent-strong",
+  primary: "bg-accent text-accent-button-text hover:bg-accent-strong",
   secondary: "border border-line bg-surface text-ink hover:bg-paper",
 };
 

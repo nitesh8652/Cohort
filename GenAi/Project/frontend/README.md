@@ -1,4 +1,4 @@
-# downbot — frontend
+# talkin — frontend
 
 React 19 + Vite, Tailwind CSS v4, Redux Toolkit, React Router, Axios.
 

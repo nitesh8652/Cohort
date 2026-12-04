@@ -1,5 +1,5 @@
 /**
- * downbot wordmark: a solid rounded square with a down chevron.
+ * talkin wordmark: a solid rounded square with a down chevron.
  * @param {{ inverted?: boolean }} props `inverted` for use on the accent colour.
  */
 export function Logo({ inverted = false }) {
@@ -20,7 +20,7 @@ export function Logo({ inverted = false }) {
         </svg>
       </span>
       <span className={`text-xl font-semibold tracking-tight ${inverted ? "text-white" : "text-ink"}`}>
-        downbot
+        talkin
       </span>
     </span>
   );

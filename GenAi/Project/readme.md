@@ -1,4 +1,4 @@
-# downbot
+# talkin
 
 An AI chat app (Gemini, ChatGPT, Claude, …). This stage contains authentication only.
 
