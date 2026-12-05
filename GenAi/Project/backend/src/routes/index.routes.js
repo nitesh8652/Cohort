@@ -1,11 +1,12 @@
 import { Router } from "express";
-import authRoutes from "./auth.routes.js";
+import authRoutes from './auth.routes'
+import conversationRoutes from './conversation.routes.js'
 
-/**
- * Versioned API router, mounted at `/api/v1`.
- */
-const router = Router();
+const router = Router()
+router.use('/auth',(_req, res, next)=>{
+    res.set('Cache-Control','no-store')
+    next()
+}, authRoutes)
+router.use("/conversation",conversationRoutes)
 
-router.use("/auth", authRoutes);
-
-export default router;
+export default router

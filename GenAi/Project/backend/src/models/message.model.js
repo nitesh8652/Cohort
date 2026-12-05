@@ -17,10 +17,11 @@ export const messageSchema = new mongoose.Schema(
     },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
+  
 );
 
 // Fetch a conversation's messages in chronological order.
 messageSchema.index({ conversation: 1, createdAt: 1 });
 
 /** @type {import("mongoose").Model<import("../types/conversation.js").Message>} */
-export const MessageModel = mongoose.model("Message", messageSchema);
+export const MessageModel = mongoose.model("Message", messageSchema); 

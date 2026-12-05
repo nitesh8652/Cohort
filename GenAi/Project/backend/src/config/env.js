@@ -45,4 +45,5 @@ export const env = Object.freeze({
   MONGODB_URI: /** @type {string} */ (process.env.MONGODB_URI),
   ACCESS_TOKEN_SECRET: /** @type {string} */ (process.env.ACCESS_TOKEN_SECRET),
   REFRESH_TOKEN_SECRET: /** @type {string} */ (process.env.REFRESH_TOKEN_SECRET),
+  GROQ_API_KEY: process.env.GROQ_API_KEY
 });
