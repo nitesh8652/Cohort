@@ -1,4 +1,4 @@
- import mongoose from "mongoose";
+import mongoose from "mongoose";
 
 export const MESSAGE_ROLES = ["user", "assistant", "tool"];
 
@@ -8,8 +8,15 @@ export const MESSAGE_ROLES = ["user", "assistant", "tool"];
  */
 export const messageSchema = new mongoose.Schema(
   {
-    role: { type: String, enum: MESSAGE_ROLES, required: true },
-    content: { type: String, required: true },
+    role: {
+      type: String,
+      enum: MESSAGE_ROLES,
+      required: true
+    },
+    content: {
+      type: String,
+      required: true
+    },
     conversation: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Conversation",
@@ -17,7 +24,7 @@ export const messageSchema = new mongoose.Schema(
     },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
-  
+
 );
 
 // Fetch a conversation's messages in chronological order.

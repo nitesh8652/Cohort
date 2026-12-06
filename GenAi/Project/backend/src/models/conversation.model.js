@@ -6,11 +6,28 @@ import mongoose from "mongoose";
  */
 export const conversationSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
-    title: { type: String, trim: true, default: "New conversation" },
-    lastMessage: { type: String, default: "" },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true
+    },
+    title: {
+      type: String,
+      trim: true,
+      default: "New conversation"
+    },
+    lastMessage: {
+      type: String,
+      default: ""
+    },
   },
-  { timestamps: { createdAt: "createdAt", updatedAt: "lastUpdated" } },
+  {
+    timestamps: {
+      createdAt: "createdAt",
+      updatedAt: "lastUpdated"
+    }
+  },
 );
 
 // List a user's conversations, most recently active first.

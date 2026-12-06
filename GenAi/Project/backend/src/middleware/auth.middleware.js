@@ -19,7 +19,7 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
   }
 
   const payload = verifyAccessToken(token);
-  const user = await findUserById(payload.id);
+  req.user = payload;
   if (!user) {
     throw new AppError(401, "Authentication required");
   }
