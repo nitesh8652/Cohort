@@ -1,5 +1,5 @@
 import { Router } from "express";
-import authRoutes from './auth.routes'
+import authRoutes from './auth.routes.js'
 import conversationRoutes from './conversation.routes.js'
 
 const router = Router()

@@ -1,11 +1,9 @@
-import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
-import { sendSuccess } from "../utils/apiResponse.js";
 import { generateTitle } from "../services/ai/ai.title.service.js";
-import { createConversation } from "../services/conversation.service.js";
+import { createConversation } from "../DAO/conversation.dao.js";
 import { findConversationByIdForUser } from "../DAO/conversation.dao.js";
 import model from "../services/ai/main.service.js";
-import getMessagesByConversation from "../services/message.service.js";
+import { addMessage, getMessagesByConversation } from '../DAO/message.dao.js'
 import { HumanMessage, AIMessage } from "langchain";
 
 export async function handleMessage(req, res, next) {
@@ -16,7 +14,7 @@ export async function handleMessage(req, res, next) {
 
     if (!conversationId) {
         const { title } = await generateTitle(content)
-        conversation = await createConversation({ user: user.id, title })
+        conversation = await createConversation(user.id, title)
     } else {
         conversation = await findConversationByIdForUser(conversationId, user.id)
         if (!conversation) {
@@ -24,7 +22,7 @@ export async function handleMessage(req, res, next) {
         }
     }
 
-    const messages = (await findMessagesByConversation(conversation.id)).map(msg => {
+    const messages = (await getMessagesByConversation(conversation.id)).map(msg => {
         if (msg.role === 'user') {
             return new HumanMessage(msg.content)
 
@@ -37,7 +35,22 @@ export async function handleMessage(req, res, next) {
 
     messages.push(new HumanMessage(content))
 
+    await addMessage(conversation._id, "user", content)
+
     const stream = await model.stream(messages)
+
+    //_________SET HEADERS________
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache')
+    res.setHeader('connection', "keep-alive")
+
+    //SERVER SENT EVENTS
+
+    res.write(`data: ${JSON.stringify({
+        conversationId: conversation.id,
+        title: conversation.title
+    })}\n\n`);
 
     let aiChunk = null
     for await (const chunk of stream) {
@@ -46,8 +59,12 @@ export async function handleMessage(req, res, next) {
         } else {
             aiChunk = aiChunk.concat(chunk)
         }
+        res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
     }
+    res.end()
 
-}
+    await addMessage(conversation._id, "assistant", aiChunk.content)
+
+} 
 
 
