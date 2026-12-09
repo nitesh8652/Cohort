@@ -68,3 +68,6 @@ export async function handleMessage(req, res, next) {
 } 
 
 
+export async function getAllConversations(req,res,next){
+    const user = req.user
+}

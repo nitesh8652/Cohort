@@ -8,4 +8,7 @@ const router = Router()
 
 router.post("/", authenticate, sendMessageValidator, validate, handleMessage)
 
+
+router.get('/', requireAuth, getAllConversations)
+
 export default router
