@@ -10,13 +10,14 @@ const model = new ChatGroq({
 })
 
 const structuredModel = model.withStructuredOutput(z.object({
-    title: z.string().min(1).max(60).describe("The title of the Conversation on the basis of user message")
+    title: z.string().describe("The title of the Conversation on the basis of user message")
 }))
 
-export async function generateTitle(message) {
-    const systemMessage = new SystemMessage(`
+const MAX_TITLE_LENGTH = 60
+
+const systemMessage = new SystemMessage(`
     you are an ai assistant that generates a concise and relevant title for a conversation based on the users message.
-    
+
     ##Follow these guidelines:
     The title should be concise and relevant to the user's message.
     The title should be no longer than 60 characters.
@@ -25,9 +26,29 @@ export async function generateTitle(message) {
 
     `)
 
-    const humanMessage = new HumanMessage(message)
+function truncate(text, max) {
+    return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+}
 
-    const response = await structuredModel.invoke([ systemMessage, humanMessage])
-        return response
+/** Title made from the user's own words, used when the model can't give one. */
+function fallbackTitle(message) {
+    const text = String(message).replace(/\s+/g, " ").trim()
+    return text ? truncate(text, 50) : "New conversation"
+}
 
+/**
+ * Generate a short title for a new conversation. Never throws: a title is nice
+ * to have, so on any model error it falls back to the start of the message.
+ * @param {string} message The user's first message.
+ * @returns {Promise<{ title: string }>}
+ */
+export async function generateTitle(message) {
+    try {
+        const response = await structuredModel.invoke([systemMessage, new HumanMessage(message)])
+        const title = typeof response?.title === "string" ? response.title.trim() : ""
+        if (title) return { title: truncate(title, MAX_TITLE_LENGTH) }
+    } catch (error) {
+        console.error("Error generating title:", error?.message ?? error)
+    }
+    return { title: fallbackTitle(message) }
 }

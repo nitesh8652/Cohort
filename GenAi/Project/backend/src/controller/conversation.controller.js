@@ -1,10 +1,11 @@
 import { AppError } from "../utils/AppError.js";
 import { generateTitle } from "../services/ai/ai.title.service.js";
 import { createConversation } from "../DAO/conversation.dao.js";
-import { findConversationByIdForUser } from "../DAO/conversation.dao.js";
+import { deleteConversation, findConversationByIdForUser, listConversationsByUser } from "../DAO/conversation.dao.js";
 import model from "../services/ai/main.service.js";
 import { addMessage, getMessagesByConversation } from '../DAO/message.dao.js'
-import { HumanMessage, AIMessage } from "langchain";
+import { HumanMessage, AIMessage, SystemMessage } from "langchain";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 export async function handleMessage(req, res, next) {
     const { content, conversation: conversationId } = req.body
@@ -33,11 +34,29 @@ export async function handleMessage(req, res, next) {
         return null
     }).filter(Boolean)
 
+    messages.unshift(new SystemMessage("Your name is TalkIn, and you have been created by Nitesh."))
+    
     messages.push(new HumanMessage(content))
 
+    // Open the model stream (and read its first chunk) before answering, so a
+    // model error can still be sent as a normal JSON error response.
+    let opened
+    try {
+        opened = await openModelStream(messages)
+    } catch (error) {
+        console.error("[handleMessage] model failed to start:", error?.message ?? error)
+        if (!conversationId) await deleteConversation(conversation._id, user.id)
+        return next(new AppError(502, "The AI model failed to respond. Please try again."))
+    }
+    const { iterator, first } = opened
+
+    // Saved only now, so a failed attempt leaves no orphan message behind.
     await addMessage(conversation._id, "user", content)
 
-    const stream = await model.stream(messages)
+    const stream = await model.stream([
+        new SystemMessage("Your name is TalkIn, and you have been created by Nitesh."),
+        ...messages
+    ])
 
     //_________SET HEADERS________
 
@@ -53,21 +72,72 @@ export async function handleMessage(req, res, next) {
     })}\n\n`);
 
     let aiChunk = null
-    for await (const chunk of stream) {
-        if (aiChunk == null) {
-            aiChunk = chunk
-        } else {
-            aiChunk = aiChunk.concat(chunk)
+    try {
+        for (let step = first; !step.done; step = await iterator.next()) {
+            const chunk = step.value
+            aiChunk = aiChunk == null ? chunk : aiChunk.concat(chunk)
+            res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
         }
-        res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
+    } catch (error) {
+        // Headers are already sent: report the failure as a stream event.
+        console.error("[handleMessage] model failed mid-stream:", error?.message ?? error)
+        res.write(`data: ${JSON.stringify({ error: "The AI model stopped responding. Please try again." })}\n\n`);
     }
     res.end()
 
-    await addMessage(conversation._id, "assistant", aiChunk.content)
+    const reply = typeof aiChunk?.content === "string" ? aiChunk.content : ""
+    if (reply) await addMessage(conversation._id, "assistant", reply)
 
-} 
-
-
-export async function getAllConversations(req,res,next){
-    const user = req.user
 }
+
+/**
+ * Groq sometimes rejects a reply from gpt-oss with "tool call validation
+ * failed" (the model invents a tool call though none were offered).
+ * Such errors are worth one retry.
+ */
+function isRetryableModelError(error) {
+    return /tool call validation failed|failed to call a function/i.test(String(error?.message ?? ""))
+}
+
+/**
+ * Start streaming the model's reply and wait for its first chunk, retrying
+ * once on a retryable error.
+ * @param {import("langchain").BaseMessage[]} messages
+ */
+async function openModelStream(messages) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            const iterator = (await model.stream(messages))[Symbol.asyncIterator]()
+            const first = await iterator.next()
+            return { iterator, first }
+        } catch (error) {
+            if (attempt >= 2 || !isRetryableModelError(error)) throw error
+        }
+    }
+}
+
+
+export async function getAllConversation(req, res) {
+    const user = req.user;
+
+    const conversation = await listConversationsByUser(user.id, { limit: 100 })
+    return sendSuccess(res, 200, 'Conversations Fetched Successfully', { conversation })
+}
+
+export async function getMessagesByConversations(req, res, next) {
+
+    const { conversationId } = req.params
+    const user = req.user
+
+    const conversation = await findConversationByIdForUser(conversationId, user.id)
+
+    if (!conversation) {
+        return next(new AppError(404, 'conversation Not Found'))
+    }
+
+    const messages = await getMessagesByConversation(conversation.id)
+
+    return sendSuccess(res, 200, 'Messages Fetched Successfully', { messages })
+
+}
+

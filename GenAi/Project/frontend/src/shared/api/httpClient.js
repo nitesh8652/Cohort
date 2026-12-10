@@ -69,3 +69,36 @@ httpClient.interceptors.response.use(
     }
   },
 );
+
+/**
+ * `fetch` with the same auth behaviour as `httpClient`, for responses Axios
+ * can't stream in the browser (server-sent events). On a 401 it refreshes the
+ * access token once and replays the request.
+ * @param {string} path Path under `/api/v1`, e.g. `/conversation`.
+ * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
+ */
+export async function authorizedFetch(path, init = {}) {
+  const send = (token) =>
+    fetch(`/api/v1${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...init.headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+
+  const response = await send(authHandlers.getAccessToken());
+  if (response.status !== 401 || !authHandlers.refreshAccessToken) return response;
+
+  let token;
+  try {
+    token = await authHandlers.refreshAccessToken();
+  } catch {
+    authHandlers.onSessionExpired();
+    return response;
+  }
+  return send(token);
+}

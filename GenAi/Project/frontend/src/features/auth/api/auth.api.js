@@ -49,7 +49,7 @@ let inFlightRefresh = null;
 export function refreshSession() {
   if (!inFlightRefresh) {
     inFlightRefresh = httpClient
-      .post("/auth/refresh", null, noRefresh)
+      .post("/auth/refresh", undefined, noRefresh)
       .then(({ data }) => data.data)
       .finally(() => {
         inFlightRefresh = null;
@@ -60,7 +60,7 @@ export function refreshSession() {
 
 /** @returns {Promise<null>} */
 export async function logoutUser() {
-  const { data } = await httpClient.post("/auth/logout", null, noRefresh);
+  const { data } = await httpClient.post("/auth/logout", undefined, noRefresh);
   return data.data;
 }
 

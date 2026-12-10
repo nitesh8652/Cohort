@@ -1,27 +1,24 @@
 /**
- * talkin wordmark: a solid rounded square with a down chevron.
- * @param {{ inverted?: boolean }} props `inverted` for use on the accent colour.
+ * The TalkIn mark on its own (the chat-bubble emblem, no wordmark).
+ * @param {{ className?: string }} props
  */
-export function Logo({ inverted = false }) {
+export function LogoMark({ className = "size-9" }) {
+  return <img src="/talkin-mark.png" alt="" aria-hidden="true" draggable="false" className={`shrink-0 object-contain ${className}`} />;
+}
+
+/**
+ * TalkIn logo: emblem + wordmark.
+ * Dark text on light backgrounds, white text on dark ones; the theme picks which (see index.css).
+ * @param {{ inverted?: boolean, className?: string }} props `inverted` forces the white version, for coloured panels.
+ */
+export function Logo({ inverted = false, className = "h-9" }) {
+  if (inverted) {
+    return <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`w-auto ${className}`} />;
+  }
   return (
-    <span className="inline-flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className={`grid size-9 place-items-center rounded-[10px] ${inverted ? "bg-white" : "bg-accent"}`}
-      >
-        <svg viewBox="0 0 24 24" className="size-5" fill="none">
-          <path
-            d="M6 9.5l6 6 6-6"
-            stroke={inverted ? "var(--color-accent)" : "#fff"}
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span className={`text-xl font-semibold tracking-tight ${inverted ? "text-white" : "text-ink"}`}>
-        talkin
-      </span>
+    <span className="inline-flex">
+      <img src="/talkin-logo-light.png" alt="TalkIn" draggable="false" className={`logo-on-light w-auto ${className}`} />
+      <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`logo-on-dark w-auto ${className}`} />
     </span>
   );
 }

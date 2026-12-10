@@ -1,5 +1,6 @@
 import { ConversationModel } from "../models/conversation.model.js";
 import { MessageModel } from "../models/message.model.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 /**
  * @typedef {import("../types/conversation.js").Conversation} Conversation

@@ -1,0 +1,95 @@
+/**
+ * Stroke icons that inherit the current text colour.
+ * Every icon takes a `className` (default `size-5`).
+ */
+function Icon({ className = "size-5", children, strokeWidth = 1.8 }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const PlusIcon = (p) => (
+  <Icon {...p} strokeWidth={2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const SidebarIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M9 4v16" />
+  </Icon>
+);
+
+export const ArrowUpIcon = (p) => (
+  <Icon {...p} strokeWidth={2.2}>
+    <path d="M12 19V5m-6 6 6-6 6 6" />
+  </Icon>
+);
+
+export const StopIcon = ({ className = "size-3.5" }) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor">
+    <rect x="5" y="5" width="14" height="14" rx="2.5" />
+  </svg>
+);
+
+export const CopyIcon = (p) => (
+  <Icon {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+    <path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" />
+  </Icon>
+);
+
+export const CheckIcon = (p) => (
+  <Icon {...p} strokeWidth={2.2}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+
+export const ChatIcon = (p) => (
+  <Icon {...p}>
+    <path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-3.9A8 8 0 1 1 20 12Z" />
+  </Icon>
+);
+
+export const LogoutIcon = (p) => (
+  <Icon {...p}>
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />
+  </Icon>
+);
+
+export const SunIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+  </Icon>
+);
+
+export const MoonIcon = (p) => (
+  <Icon {...p}>
+    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />
+  </Icon>
+);
+
+export const ChevronDownIcon = (p) => (
+  <Icon {...p} strokeWidth={2}>
+    <path d="m7 10 5 5 5-5" />
+  </Icon>
+);
+
+export const MenuIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h10" />
+  </Icon>
+);
