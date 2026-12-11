@@ -6,8 +6,25 @@ import model from "../services/ai/main.service.js";
 import { addMessage, getMessagesByConversation } from '../DAO/message.dao.js'
 import { HumanMessage, AIMessage, SystemMessage } from "langchain";
 import { sendSuccess } from "../utils/apiResponse.js";
+import { MCPAdapter} from '@langchain/mcp-adapters'
+import { createAgent } from "langchain";
+import {url} from 'zod'
+import { env } from "../config/env.js";
+
+const adapter = new MCPAdapter({
+    servers:{
+        tavily:{
+            url:env.TAVILY_KEY
+        }
+    }
+})
+
+const tools = await adapter.listTools()
+
+console.log(tools)
 
 export async function handleMessage(req, res, next) {
+    
     const { content, conversation: conversationId } = req.body
     const user = req.user
 
@@ -53,10 +70,18 @@ export async function handleMessage(req, res, next) {
     // Saved only now, so a failed attempt leaves no orphan message behind.
     await addMessage(conversation._id, "user", content)
 
-    const stream = await model.stream([
+
+    const agent = createAgent({
+        model,
+        tools 
+    })
+
+    const stream = await agent.stream([
         new SystemMessage("Your name is TalkIn, and you have been created by Nitesh."),
         ...messages
-    ])
+    ],{
+        streamMode:"messages"
+    })
 
     //_________SET HEADERS________
 
@@ -70,6 +95,7 @@ export async function handleMessage(req, res, next) {
         conversationId: conversation.id,
         title: conversation.title
     })}\n\n`);
+
 
     let aiChunk = null
     try {
