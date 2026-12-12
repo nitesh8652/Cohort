@@ -4,11 +4,10 @@ import { createConversation } from "../DAO/conversation.dao.js";
 import { deleteConversation, findConversationByIdForUser, listConversationsByUser } from "../DAO/conversation.dao.js";
 import model from "../services/ai/main.service.js";
 import { addMessage, getMessagesByConversation } from '../DAO/message.dao.js'
-import { HumanMessage, AIMessage, SystemMessage } from "langchain";
+import { HumanMessage, AIMessage } from "langchain";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { MCPAdapter} from '@langchain/mcp-adapters'
 import { createAgent } from "langchain";
-import {url} from 'zod'
 import { env } from "../config/env.js";
 
 const adapter = new MCPAdapter({
@@ -21,7 +20,11 @@ const adapter = new MCPAdapter({
 
 const tools = await adapter.listTools()
 
-console.log(tools)
+const agent = createAgent({
+    model,
+    tools,
+    systemPrompt: "Your name is TalkIn, and you have been created by Nitesh."
+})
 
 export async function handleMessage(req, res, next) {
     
@@ -51,15 +54,13 @@ export async function handleMessage(req, res, next) {
         return null
     }).filter(Boolean)
 
-    messages.unshift(new SystemMessage("Your name is TalkIn, and you have been created by Nitesh."))
-    
     messages.push(new HumanMessage(content))
 
-    // Open the model stream (and read its first chunk) before answering, so a
+    // Open the agent stream (and read its first chunk) before answering, so a
     // model error can still be sent as a normal JSON error response.
     let opened
     try {
-        opened = await openModelStream(messages)
+        opened = await openAgentStream(messages)
     } catch (error) {
         console.error("[handleMessage] model failed to start:", error?.message ?? error)
         if (!conversationId) await deleteConversation(conversation._id, user.id)
@@ -70,18 +71,6 @@ export async function handleMessage(req, res, next) {
     // Saved only now, so a failed attempt leaves no orphan message behind.
     await addMessage(conversation._id, "user", content)
 
-
-    const agent = createAgent({
-        model,
-        tools 
-    })
-
-    const stream = await agent.stream([
-        new SystemMessage("Your name is TalkIn, and you have been created by Nitesh."),
-        ...messages
-    ],{
-        streamMode:"messages"
-    })
 
     //_________SET HEADERS________
 
@@ -97,12 +86,14 @@ export async function handleMessage(req, res, next) {
     })}\n\n`);
 
 
-    let aiChunk = null
+    let reply = ""
     try {
         for (let step = first; !step.done; step = await iterator.next()) {
-            const chunk = step.value
-            aiChunk = aiChunk == null ? chunk : aiChunk.concat(chunk)
-            res.write(`data: ${JSON.stringify({ chunk: chunk.content })}\n\n`);
+            const [chunk] = step.value
+            // Tool results are streamed too; only the assistant's text is shown.
+            if (chunk.getType() !== "ai" || !chunk.text) continue
+            reply += chunk.text
+            res.write(`data: ${JSON.stringify({ chunk: chunk.text })}\n\n`);
         }
     } catch (error) {
         // Headers are already sent: report the failure as a stream event.
@@ -111,7 +102,6 @@ export async function handleMessage(req, res, next) {
     }
     res.end()
 
-    const reply = typeof aiChunk?.content === "string" ? aiChunk.content : ""
     if (reply) await addMessage(conversation._id, "assistant", reply)
 
 }
@@ -126,14 +116,15 @@ function isRetryableModelError(error) {
 }
 
 /**
- * Start streaming the model's reply and wait for its first chunk, retrying
+ * Start streaming the agent's reply and wait for its first chunk, retrying
  * once on a retryable error.
  * @param {import("langchain").BaseMessage[]} messages
  */
-async function openModelStream(messages) {
+async function openAgentStream(messages) {
     for (let attempt = 1; ; attempt++) {
         try {
-            const iterator = (await model.stream(messages))[Symbol.asyncIterator]()
+            const stream = await agent.stream({ messages }, { streamMode: "messages" })
+            const iterator = stream[Symbol.asyncIterator]()
             const first = await iterator.next()
             return { iterator, first }
         } catch (error) {

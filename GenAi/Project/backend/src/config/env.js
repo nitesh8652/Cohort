@@ -13,7 +13,7 @@ import "dotenv/config";
  * @property {string} REFRESH_TOKEN_SECRET Secret used to sign refresh tokens.
  */
 
-const REQUIRED_KEYS = ["MONGODB_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET", "TAVILY_KEY"];
+const REQUIRED_KEYS = ["MONGODB_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET", "TAVILY_KEY", "COHERE_KEY"];
 const NODE_ENVS = ["development", "production", "test"];
 
 const missing = REQUIRED_KEYS.filter((key) => !process.env[key]?.trim());
@@ -46,5 +46,6 @@ export const env = Object.freeze({
   ACCESS_TOKEN_SECRET: /** @type {string} */ (process.env.ACCESS_TOKEN_SECRET),
   REFRESH_TOKEN_SECRET: /** @type {string} */ (process.env.REFRESH_TOKEN_SECRET),
   GROQ_API_KEY: process.env.GROQ_API_KEY,
-  TAVILY_KEY:process.env.TAVILY_KEY
+  TAVILY_KEY: process.env.TAVILY_KEY,
+  COHERE_KEY: process.env.COHERE_KEY,
 });
