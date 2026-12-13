@@ -6,16 +6,23 @@ import model from "../services/ai/main.service.js";
 import { addMessage, getMessagesByConversation } from '../DAO/message.dao.js'
 import { HumanMessage, AIMessage } from "langchain";
 import { sendSuccess } from "../utils/apiResponse.js";
-import { MCPAdapter} from '@langchain/mcp-adapters'
+import { MCPAdapter } from '@langchain/mcp-adapters'
 import { createAgent } from "langchain";
 import { env } from "../config/env.js";
 
 const adapter = new MCPAdapter({
-    servers:{
-        tavily:{
-            url:env.TAVILY_KEY
-        }
-    }
+    servers: {
+        tavily: {
+            url: "https://mcp.tavily.com/mcp/",
+            transport: "http",
+            headers: {
+                Authorization: `Bearer ${env.TAVILY_KEY}`
+            },
+
+        },
+    },
+    prefixToolNameWithServerName: false,
+    onConnectionError: "ignore",
 })
 
 const tools = await adapter.listTools()
@@ -27,7 +34,7 @@ const agent = createAgent({
 })
 
 export async function handleMessage(req, res, next) {
-    
+
     const { content, conversation: conversationId } = req.body
     const user = req.user
 
@@ -123,7 +130,13 @@ function isRetryableModelError(error) {
 async function openAgentStream(messages) {
     for (let attempt = 1; ; attempt++) {
         try {
-            const stream = await agent.stream({ messages }, { streamMode: "messages" })
+            const stream = await agent.stream({ messages },
+                {
+                    streamMode: "messages",
+                    configurable: {
+                        userId: user.id
+                    }
+                })
             const iterator = stream[Symbol.asyncIterator]()
             const first = await iterator.next()
             return { iterator, first }
