@@ -21,6 +21,11 @@ if (missing.length > 0) {
   throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
 }
 
+// Tavily lists its tools even with a bad key and only fails on search, so check here.
+if (!process.env.TAVILY_KEY?.trim().startsWith("tvly-")) {
+  throw new Error("TAVILY_KEY must be the API key itself (tvly-...), not the MCP URL");
+}
+
 const nodeEnv = process.env.NODE_ENV?.trim() || "development";
 if (!NODE_ENVS.includes(nodeEnv)) {
   throw new Error(`NODE_ENV must be one of: ${NODE_ENVS.join(", ")}`);

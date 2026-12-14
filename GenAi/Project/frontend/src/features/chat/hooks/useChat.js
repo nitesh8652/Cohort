@@ -69,6 +69,9 @@ export function useChat(conversationId, { onCreated }) {
 
     return () => {
       cancelled = true;
+      // Forget the cancelled load, or the next run would skip fetching and stay
+      // on the spinner (StrictMode runs effects twice on mount).
+      loadedIdRef.current = null;
     };
   }, [conversationId]);
 
