@@ -3,6 +3,11 @@ import { ArrowUpIcon, StopIcon } from "../../../../shared/ui/Icons.jsx";
 
 const MAX_HEIGHT = 240;
 
+/** Same limit as the server's message validator. */
+const MAX_WORDS = 4000;
+
+const countWords = (text) => text.trim().split(/\s+/).filter(Boolean).length;
+
 /**
  * The message box: grows with its text, sends on Enter (Shift+Enter for a new
  * line), and turns into a stop button while a reply streams.
@@ -38,7 +43,9 @@ export const Composer = forwardRef(function Composer(
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
-  const canSend = text.trim().length > 0 && !isStreaming;
+  const wordCount = countWords(text);
+  const isTooLong = wordCount > MAX_WORDS;
+  const canSend = wordCount > 0 && !isTooLong && !isStreaming;
 
   const submit = () => {
     if (!canSend) return;
@@ -64,6 +71,8 @@ export const Composer = forwardRef(function Composer(
         value={text}
         autoFocus={autoFocus}
         placeholder={placeholder}
+        aria-invalid={isTooLong || undefined}
+        aria-describedby={isTooLong ? "composer-error" : undefined}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -75,9 +84,15 @@ export const Composer = forwardRef(function Composer(
       />
 
       <div className="mt-2 flex items-center justify-between gap-3 pl-2">
-        <span className="hidden text-xs text-muted sm:inline">
-          <kbd className="font-sans">Enter</kbd> to send · <kbd className="font-sans">Shift + Enter</kbd> for a new line
-        </span>
+        {isTooLong ? (
+          <span id="composer-error" role="alert" className="text-xs text-danger">
+            Message is too long: {wordCount.toLocaleString()} of {MAX_WORDS.toLocaleString()} words
+          </span>
+        ) : (
+          <span className="hidden text-xs text-muted sm:inline">
+            <kbd className="font-sans">Enter</kbd> to send · <kbd className="font-sans">Shift + Enter</kbd> for a new line
+          </span>
+        )}
 
         {isStreaming ? (
           <button

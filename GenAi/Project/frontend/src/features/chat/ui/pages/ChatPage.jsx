@@ -51,9 +51,11 @@ export default function ChatPage() {
   const conversationId = match?.params.conversationId ?? null;
 
   const user = useSelector(selectAuthUser);
-  const { conversations, status } = useConversations();
+  const { conversations, status, rename, remove } = useConversations();
   const { messages, loadStatus, isStreaming, send, stop } = useChat(conversationId, {
     onCreated: (id) => navigate(`/chat/${id}`),
+    // Give the text back for editing. Wait a frame: a new chat swaps composers.
+    onUnsent: (text) => requestAnimationFrame(() => composerRef.current?.setText(text)),
   });
 
   // --- Sidebar: open by default on desktop (remembered), closed on mobile.
@@ -80,6 +82,11 @@ export default function ChatPage() {
     navigate("/");
     requestAnimationFrame(() => composerRef.current?.focus());
   }, [navigate]);
+
+  const handleDelete = async (id) => {
+    await remove(id);
+    if (id === conversationId) navigate("/", { replace: true });
+  };
 
   // --- Keep the view pinned to the newest text unless the reader scrolled up.
   const scrollRef = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -121,6 +128,8 @@ export default function ChatPage() {
         onToggle={toggleSidebar}
         onNewChat={startNewChat}
         onNavigate={() => setMobileOpen(false)}
+        onRename={rename}
+        onDelete={handleDelete}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">

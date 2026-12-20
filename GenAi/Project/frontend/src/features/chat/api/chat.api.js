@@ -34,6 +34,26 @@ export async function fetchMessages(conversationId) {
 }
 
 /**
+ * Rename a conversation.
+ * @param {string} conversationId
+ * @param {string} title
+ * @returns {Promise<string>} The title as saved.
+ */
+export async function renameConversation(conversationId, title) {
+  const { data } = await httpClient.patch(`/conversation/${conversationId}`, { title });
+  return data.data.title;
+}
+
+/**
+ * Delete a conversation and all its messages.
+ * @param {string} conversationId
+ * @returns {Promise<void>}
+ */
+export async function deleteConversation(conversationId) {
+  await httpClient.delete(`/conversation/${conversationId}`);
+}
+
+/**
  * Send a message and stream the assistant's reply.
  *
  * The server answers with server-sent events: first

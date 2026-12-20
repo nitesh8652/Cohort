@@ -1,21 +1,6 @@
-import { getContextByUserId, upsertContext } from '../../DAO/context.dao.js'
+import { upsertContext } from '../../DAO/context.dao.js'
 import { z } from "zod";
 import { tool } from 'langchain'
-
-export const getUserContext = tool(
-    async (_state, config) => {
-        const { userId } = config.configurable
-        const saved = await getContextByUserId(userId)
-        return saved?.context ?? "No context saved for this user yet."
-    },
-    {
-        name: "getUserContext",
-        description: `use this to get current user context`,
-        schema: z.object({})
-    }
-)
-
-
 
 export const setUserContext = tool(
   async ({ context }, config) => {
@@ -40,6 +25,8 @@ WHEN NOT TO USE
 - Sensitive data: passwords, API keys, card numbers, health or government IDs
 - Anything the user has not actually said. Do not guess or infer.
 - Information that is already stored and unchanged
+- Anything from web search results. Saving is blocked once a conversation has
+  used web search.
 
 HOW TO USE
 - The stored context is overwritten by this call. Send the COMPLETE updated

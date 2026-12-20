@@ -11,6 +11,9 @@
  * @property {import("mongoose").Types.ObjectId} user
  * @property {string} title
  * @property {string} lastMessage
+ * @property {boolean} usedWebSearch Web content entered the chat, so it can't save memory.
+ * @property {string} summary Summary of the oldest messages.
+ * @property {number} summarizedCount How many of the oldest messages `summary` covers.
  * @property {Date} createdAt
  * @property {Date} lastUpdated
  */
@@ -26,6 +29,8 @@
  * @property {MessageRole} role
  * @property {string} content
  * @property {import("mongoose").Types.ObjectId} conversation
+ * @property {import("mongoose").Types.ObjectId} [user] Owner, set with `embedding`. Not loaded by default.
+ * @property {number[]} [embedding] Vector for recall from other chats. Not loaded by default.
  * @property {Date} createdAt
  */
 

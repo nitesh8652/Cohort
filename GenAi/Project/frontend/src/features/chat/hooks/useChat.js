@@ -16,14 +16,21 @@ import { conversationTouched } from "../state/chat.slice.js";
 let localId = 0;
 const nextId = () => `local-${++localId}`;
 
+/** Abort reason that tells the Stop button apart from leaving the chat. */
+const STOPPED = "stopped";
+
 /**
  * Messages of the open conversation, plus sending with a streamed reply.
  *
  * @param {string | null} conversationId  `null` for a new, unsaved chat.
- * @param {{ onCreated: (conversationId: string) => void }} options
+ * @param {Object} options
+ * @param {(conversationId: string) => void} options.onCreated
  *        Called once the server assigns an id to a new chat.
+ * @param {(text: string) => void} options.onUnsent
+ *        Called with the message when it was stopped before the reply began;
+ *        the server keeps nothing in that case.
  */
-export function useChat(conversationId, { onCreated }) {
+export function useChat(conversationId, { onCreated, onUnsent }) {
   const dispatch = useDispatch();
   const [messages, setMessages] = useState(/** @type {UiMessage[]} */ ([]));
   const [loadStatus, setLoadStatus] = useState(/** @type {"idle" | "loading" | "ready" | "error"} */ ("idle"));
@@ -34,6 +41,8 @@ export function useChat(conversationId, { onCreated }) {
   const abortRef = useRef(/** @type {AbortController | null} */ (null));
   const onCreatedRef = useRef(onCreated);
   onCreatedRef.current = onCreated;
+  const onUnsentRef = useRef(onUnsent);
+  onUnsentRef.current = onUnsent;
 
   // Load history when switching conversations. A chat we just created while
   // streaming is already in memory, so it is not refetched.
@@ -86,10 +95,11 @@ export function useChat(conversationId, { onCreated }) {
       const content = text.trim();
       if (!content || isStreaming) return;
 
+      const userId = nextId();
       const assistantId = nextId();
       setMessages((prev) => [
         ...prev,
-        { id: nextId(), role: "user", content },
+        { id: userId, role: "user", content },
         { id: assistantId, role: "assistant", content: "", streaming: true },
       ]);
       setIsStreaming(true);
@@ -97,6 +107,7 @@ export function useChat(conversationId, { onCreated }) {
       const controller = new AbortController();
       abortRef.current = controller;
       const startedIn = loadedIdRef.current;
+      let replyBegan = false;
 
       try {
         await streamMessage({
@@ -104,6 +115,7 @@ export function useChat(conversationId, { onCreated }) {
           conversationId: startedIn,
           signal: controller.signal,
           onMeta: ({ conversationId: id, title }) => {
+            replyBegan = true;
             dispatch(conversationTouched({ _id: id, title }));
             if (!startedIn) {
               loadedIdRef.current = id;
@@ -115,7 +127,15 @@ export function useChat(conversationId, { onCreated }) {
         updateAssistant(assistantId, () => ({ streaming: false }));
       } catch (error) {
         if (controller.signal.aborted) {
-          updateAssistant(assistantId, () => ({ streaming: false }));
+          // Show only what the server saved: no empty reply, and no message at
+          // all if it was stopped before the reply began.
+          setMessages((prev) =>
+            prev
+              .filter((m) => m.id !== assistantId || m.content)
+              .filter((m) => m.id !== userId || replyBegan)
+              .map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+          );
+          if (!replyBegan && controller.signal.reason === STOPPED) onUnsentRef.current(content);
         } else {
           const message = error?.status !== undefined ? error.message : toApiError(error).message;
           updateAssistant(assistantId, () => ({ streaming: false, error: message }));
@@ -130,7 +150,8 @@ export function useChat(conversationId, { onCreated }) {
     [dispatch, isStreaming],
   );
 
-  const stop = useCallback(() => abortRef.current?.abort(), []);
+  // Closing the request also makes the server stop the model.
+  const stop = useCallback(() => abortRef.current?.abort(STOPPED), []);
 
   return { messages, loadStatus, isStreaming, send, stop };
 }

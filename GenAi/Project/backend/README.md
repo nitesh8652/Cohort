@@ -16,6 +16,18 @@ npm run dev               # node --watch, http://localhost:5000
 npm start                 # production
 ```
 
+## Recall across chats
+
+Messages are embedded with Cohere and searched with Atlas Vector Search, so `MONGODB_URI` must point to MongoDB Atlas
+(or an Atlas local deployment). Run this once per database; it creates the vector index and embeds existing messages:
+
+```bash
+npm run setup:recall
+```
+
+On a plain MongoDB server the chat still works. Broad questions ("what were we working on recently") are answered from the
+summaries of recent chats there too; only the search for specific messages needs Atlas.
+
 ## Frontend proxy (no CORS)
 
 The React app calls relative `/api/...` URLs and Vite forwards them, so the browser sees one origin:

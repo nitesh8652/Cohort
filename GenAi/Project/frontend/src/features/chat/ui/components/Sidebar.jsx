@@ -1,10 +1,17 @@
+import { useState } from "react";
 import { NavLink } from "react-router";
-import { ChatIcon, PlusIcon, SidebarIcon } from "../../../../shared/ui/Icons.jsx";
+import { ChatIcon, PencilIcon, PlusIcon, SidebarIcon, TrashIcon } from "../../../../shared/ui/Icons.jsx";
 import { Logo } from "../../../../shared/ui/Logo.jsx";
+import { DeleteChatDialog } from "./DeleteChatDialog.jsx";
+import { RenameChatDialog } from "./RenameChatDialog.jsx";
 import { UserMenu } from "./UserMenu.jsx";
 
 const iconButton =
   "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-bubble hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+/** Rename and delete buttons on a chat row. */
+const chatAction =
+  "grid size-7 place-items-center rounded-md text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /**
  * @param {Object} props
@@ -14,8 +21,17 @@ const iconButton =
  * @param {() => void} props.onToggle
  * @param {() => void} props.onNewChat
  * @param {() => void} props.onNavigate Called after picking a chat (closes the mobile drawer).
+ * @param {(conversationId: string, title: string) => Promise<void>} props.onRename Rejects when renaming fails.
+ * @param {(conversationId: string) => Promise<void>} props.onDelete Rejects when deleting fails.
  */
-export function Sidebar({ conversations, status, expanded, onToggle, onNewChat, onNavigate }) {
+export function Sidebar({ conversations, status, expanded, onToggle, onNewChat, onNavigate, onRename, onDelete }) {
+  const [toRename, setToRename] = useState(
+    /** @type {import("../../api/chat.api.js").Conversation | null} */ (null),
+  );
+  const [toDelete, setToDelete] = useState(
+    /** @type {import("../../api/chat.api.js").Conversation | null} */ (null),
+  );
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -95,13 +111,13 @@ export function Sidebar({ conversations, status, expanded, onToggle, onNewChat, 
 
             <ul className="space-y-0.5">
               {conversations.map((c) => (
-                <li key={c._id}>
+                <li key={c._id} className="group relative">
                   <NavLink
                     to={`/chat/${c._id}`}
                     onClick={onNavigate}
                     title={c.title}
                     className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors ${
+                      `flex items-center gap-2.5 rounded-lg py-1.5 pr-16 pl-2 text-sm transition-colors ${
                         isActive ? "bg-bubble font-medium text-ink" : "text-ink/80 hover:bg-bubble/70 hover:text-ink"
                       }`
                     }
@@ -109,6 +125,27 @@ export function Sidebar({ conversations, status, expanded, onToggle, onNewChat, 
                     <ChatIcon className="size-4 shrink-0 text-muted" />
                     <span className="truncate">{c.title || "New conversation"}</span>
                   </NavLink>
+                  {/* Shown on hover or focus; always visible on touch screens. */}
+                  <div className="absolute inset-y-0 right-1 flex items-center transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
+                    <button
+                      type="button"
+                      onClick={() => setToRename(c)}
+                      aria-label={`Rename chat: ${c.title || "New conversation"}`}
+                      title="Rename chat"
+                      className={`${chatAction} hover:text-ink`}
+                    >
+                      <PencilIcon className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setToDelete(c)}
+                      aria-label={`Delete chat: ${c.title || "New conversation"}`}
+                      title="Delete chat"
+                      className={`${chatAction} hover:text-danger`}
+                    >
+                      <TrashIcon className="size-4" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -119,6 +156,13 @@ export function Sidebar({ conversations, status, expanded, onToggle, onNewChat, 
           </div>
         </div>
       </aside>
+
+      {toRename && (
+        <RenameChatDialog conversation={toRename} onRename={onRename} onClose={() => setToRename(null)} />
+      )}
+      {toDelete && (
+        <DeleteChatDialog conversation={toDelete} onDelete={onDelete} onClose={() => setToDelete(null)} />
+      )}
     </>
   );
 }

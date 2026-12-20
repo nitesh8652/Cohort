@@ -35,6 +35,7 @@ export async function findConversationByIdForUser(conversationId, userId) {
  */
 export async function listConversationsByUser(userId, { limit = 20, skip = 0 } = {}) {
   return ConversationModel.find({ user: userId })
+    .select("-summary -summarizedCount")
     .sort({ lastUpdated: -1 })
     .skip(skip)
     .limit(limit)
@@ -43,7 +44,25 @@ export async function listConversationsByUser(userId, { limit = 20, skip = 0 } =
 }
 
 /**
- * Rename a conversation owned by the user.
+ * Get a user's latest conversations with their summaries, most recent first.
+ * @param {Id} userId Owner.
+ * @param {{ excludeConversationId: Id, since?: Date, limit: number }} options
+ * @returns {Promise<import("mongoose").HydratedDocument<Conversation>[]>}
+ */
+export async function listRecentChats(userId, { excludeConversationId, since, limit }) {
+  return ConversationModel.find({
+    user: userId,
+    _id: { $ne: excludeConversationId },
+    ...(since && { lastUpdated: { $gte: since } }),
+  })
+    .sort({ lastUpdated: -1 })
+    .limit(limit)
+    .exec();
+}
+
+/**
+ * Rename a conversation owned by the user. Doesn't count as activity, so
+ * `lastUpdated` (and the sidebar order) stays the same.
  * @param {Id} conversationId Conversation id.
  * @param {Id} userId Expected owner.
  * @param {string} title New title.
@@ -53,7 +72,46 @@ export async function updateConversationTitle(conversationId, userId, title) {
   return ConversationModel.findOneAndUpdate(
     { _id: conversationId, user: userId },
     { title },
-    { returnDocument: "after", runValidators: true },
+    { returnDocument: "after", runValidators: true, timestamps: false },
+  ).exec();
+}
+
+/**
+ * Record that a conversation used web search. Never unset.
+ * @param {Id} conversationId Conversation id.
+ * @returns {Promise<void>}
+ * @throws {Error} When the conversation doesn't exist.
+ */
+export async function markWebSearchUsed(conversationId) {
+  const { matchedCount } = await ConversationModel.updateOne({ _id: conversationId }, { usedWebSearch: true }).exec();
+  if (matchedCount !== 1) throw new Error("conversation not found");
+}
+
+/**
+ * Whether a conversation ever used web search.
+ * @param {Id} conversationId Conversation id.
+ * @returns {Promise<boolean>}
+ * @throws {Error} When the conversation doesn't exist.
+ */
+export async function hasUsedWebSearch(conversationId) {
+  const conversation = await ConversationModel.findById(conversationId).select("usedWebSearch").lean().exec();
+  if (!conversation) throw new Error("conversation not found");
+  return Boolean(conversation.usedWebSearch);
+}
+
+/**
+ * Save a conversation's summary, unless another request already moved it past
+ * `from`. Doesn't count as activity, so `lastUpdated` stays the same.
+ * @param {Id} conversationId Conversation id.
+ * @param {{ summary: string, from: number, to: number }} update Messages covered before and after.
+ * @returns {Promise<void>}
+ */
+export async function saveConversationSummary(conversationId, { summary, from, to }) {
+  await ConversationModel.updateOne(
+    // Conversations created before summaries existed have no count stored.
+    { _id: conversationId, summarizedCount: from === 0 ? { $in: [0, null] } : from },
+    { summary, summarizedCount: to },
+    { timestamps: false },
   ).exec();
 }
 

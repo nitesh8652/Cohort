@@ -21,6 +21,21 @@ export const conversationSchema = new mongoose.Schema(
       type: String,
       default: ""
     },
+    // Set once web content enters the chat; memory can't be saved from then on.
+    usedWebSearch: {
+      type: Boolean,
+      default: false
+    },
+    // Summary of the oldest messages, sent to the model in place of them.
+    summary: {
+      type: String,
+      default: ""
+    },
+    // How many messages, counted from the oldest, `summary` covers.
+    summarizedCount: {
+      type: Number,
+      default: 0
+    },
   },
   {
     timestamps: {

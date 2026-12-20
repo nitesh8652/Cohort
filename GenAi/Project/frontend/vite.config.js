@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const BACKEND_URL = "http://localhost:3000";
+const BACKEND_URL = "http://localhost:5000";
 const BACKEND_WAIT_MS = 15_000;
 
 /** Resolve to whether something accepts connections at the backend's address. */

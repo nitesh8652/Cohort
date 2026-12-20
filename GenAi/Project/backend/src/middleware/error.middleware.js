@@ -52,6 +52,11 @@ function classify(err) {
     return { statusCode: 400, message: "Malformed JSON body", errors: [], known: true };
   }
 
+  // Body over the express.json() size limit.
+  if (anyErr?.type === "entity.too.large") {
+    return { statusCode: 413, message: "Your message is too long. Please shorten it.", errors: [], known: true };
+  }
+
   return { statusCode: 500, message: "Internal server error", errors: [], known: false };
 }
 

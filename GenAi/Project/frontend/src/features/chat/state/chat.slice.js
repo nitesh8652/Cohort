@@ -36,13 +36,28 @@ const chatSlice = createSlice({
         ...rest,
       ];
     },
+    /** Change a title, keeping the conversation's place in the list. */
+    conversationRenamed(state, action) {
+      const conversation = state.conversations.find((c) => c._id === action.payload._id);
+      if (conversation) conversation.title = action.payload.title;
+    },
+    conversationRemoved(state, action) {
+      state.conversations = state.conversations.filter((c) => c._id !== action.payload);
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(sessionEnded, () => initialState);
   },
 });
 
-export const { conversationsLoading, conversationsLoaded, conversationsFailed, conversationTouched } = chatSlice.actions;
+export const {
+  conversationsLoading,
+  conversationsLoaded,
+  conversationsFailed,
+  conversationTouched,
+  conversationRenamed,
+  conversationRemoved,
+} = chatSlice.actions;
 export default chatSlice.reducer;
 
 export const selectConversations = (state) => state.chat.conversations;
