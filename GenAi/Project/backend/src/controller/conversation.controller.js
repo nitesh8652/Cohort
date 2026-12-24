@@ -9,10 +9,11 @@ import { createConversation } from "../DAO/conversation.dao.js";
 import { generateTitle } from "../services/ai/ai.title.service.js";
 import { addMessage, getMessagesAfter, getMessagesByConversation } from '../DAO/message.dao.js'
 import { setUserContext } from '../services/ai/memory.tool.js'
+import { calculator } from '../services/ai/calculator.tool.js'
 import { memoryPrompt } from '../services/ai/memory.prompt.js'
 import { memoryGuard } from '../services/ai/memory.guard.js'
 import { recallFromOtherChats, rememberMessages } from '../services/ai/recall.service.js'
-import { updateSummary } from '../services/ai/summary.service.js'
+import { getSummaries, updateSummary } from '../services/ai/summary.service.js'
 import { deleteConversation, findConversationByIdForUser, listConversationsByUser, updateConversationTitle } from "../DAO/conversation.dao.js";
 
 const adapter = new MCPAdapter({
@@ -27,32 +28,55 @@ const adapter = new MCPAdapter({
         },
     },
     prefixToolNameWithServerName: false,
-    onConnectionError: "ignore",
+    // "ignore" would return no tools and never try the server again.
+    onConnectionError: "throw",
 })
+
+/** Longest a message waits for web search to connect before going ahead without it. */
+const TOOLS_WAIT_MS = 5000
+
+const buildAgent = (tools) => createAgent({
+    model,
+    tools: [setUserContext, calculator, ...tools],
+    middleware: [memoryPrompt, memoryGuard],
+    systemPrompt: "Your name is TalkIn, and you have been created by Nitesh. Use the calculator tool for every calculation instead of working it out yourself, and report its result accurately."
+})
+
+/** Used while Tavily can't be reached, so chat still works without web search. */
+const agentWithoutSearch = buildAgent([])
 
 let agentPromise = null
 
 /**
- * Build the agent once and reuse it. Loading the Tavily tools is a network
- * call, so it must not block the server from starting.
+ * Build the agent once and reuse it. If the Tavily tools can't be loaded, this
+ * gives the agent without web search and the next call tries again.
  */
-function getAgent() {
+function loadAgent() {
     agentPromise ??= adapter.listTools()
-        .then(tools => createAgent({
-            model,
-            tools: [setUserContext, ...tools],
-            middleware: [memoryPrompt, memoryGuard],
-            systemPrompt: "Your name is TalkIn, and you have been created by Nitesh."
-        }))
+        .then(buildAgent)
         .catch(error => {
-            agentPromise = null // let the next message try again
-            throw error
+            agentPromise = null
+            console.error("[agent] no web search:", error?.message ?? error)
+            return agentWithoutSearch
         })
     return agentPromise
 }
 
+/** The agent for one message. A slow connection carries on in the background for later messages. */
+async function getAgent() {
+    let timer
+    const timeout = new Promise(resolve => {
+        timer = setTimeout(resolve, TOOLS_WAIT_MS, agentWithoutSearch)
+    })
+    try {
+        return await Promise.race([loadAgent(), timeout])
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
 // Warm up in the background so the first message doesn't wait for it.
-getAgent().catch(error => console.error("[agent] failed to load tools:", error?.message ?? error))
+loadAgent()
 
 export async function handleMessage(req, res, next) {
 
@@ -78,7 +102,7 @@ export async function handleMessage(req, res, next) {
         }
     }
 
-    // Older messages are covered by the summary; only the rest are sent in full.
+    // Older messages are covered by the summaries; only the rest are sent in full.
     const [history, recalled] = await Promise.all([
         getMessagesAfter(conversation.id, conversation.summarizedCount),
         recallFromOtherChats(user.id, conversation.id, content)
@@ -94,8 +118,9 @@ export async function handleMessage(req, res, next) {
         return null
     }).filter(Boolean)
 
-    if (conversation.summary) {
-        messages.unshift(new HumanMessage(`Summary of the earlier part of this conversation, for context only:\n\n${conversation.summary}`))
+    const summaries = getSummaries(conversation)
+    if (summaries.length > 0) {
+        messages.unshift(new HumanMessage(`Summary of the earlier part of this conversation, oldest first, for context only. If parts disagree, the later one is right.\n\n${summaries.join("\n\n")}`))
     }
 
     if (recalled) messages.unshift(new HumanMessage(recalled))
@@ -140,6 +165,7 @@ export async function handleMessage(req, res, next) {
 
 
     let reply = ""
+    let failure = null
     try {
         for (let step = first; !step.done; step = await iterator.next()) {
             const [chunk] = step.value
@@ -152,19 +178,30 @@ export async function handleMessage(req, res, next) {
         // When stopped by the user there is nobody to report to; the part
         // written so far is still saved below.
         if (!abort.signal.aborted) {
-            // Headers are already sent: report the failure as a stream event.
             console.error("[handleMessage] model failed mid-stream:", error?.message ?? error)
-            res.write(`data: ${JSON.stringify({ error: "The AI model stopped responding. Please try again." })}\n\n`);
+            failure = "The AI model stopped responding. Please try again."
         }
     }
+
+    // Save before ending the response, so that once the client sees the reply
+    // as finished, a reload or a follow-up message is sure to find it.
+    let current = null
+    const saved = [userMessage]
+    try {
+        // The conversation may have been deleted while the reply was streaming.
+        current = await findConversationByIdForUser(conversation._id, user.id)
+        if (current && reply) saved.push(await addMessage(conversation._id, "assistant", reply))
+    } catch (error) {
+        current = null
+        console.error("[handleMessage] failed to save the reply:", error?.message ?? error)
+        failure ??= "This reply could not be saved. Copy it if you need it."
+    }
+
+    // Headers are already sent: report a failure as a stream event.
+    if (failure) res.write(`data: ${JSON.stringify({ error: failure })}\n\n`);
     res.end()
 
-    // The conversation may have been deleted while the reply was streaming.
-    const current = await findConversationByIdForUser(conversation._id, user.id)
     if (!current) return
-
-    const saved = [userMessage]
-    if (reply) saved.push(await addMessage(conversation._id, "assistant", reply))
 
     // Runs after the reply is sent, so the user never waits for it.
     await Promise.all([rememberMessages(saved, current), updateSummary(current)])

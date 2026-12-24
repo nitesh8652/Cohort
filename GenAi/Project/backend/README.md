@@ -16,10 +16,34 @@ npm run dev               # node --watch, http://localhost:5000
 npm start                 # production
 ```
 
+## Tests
+
+```bash
+npm test                  # also available in ../frontend
+```
+
+Uses Node's built-in test runner. The real app runs over HTTP; only MongoDB, the AI models and Tavily are faked
+(`tests/helpers/`). No `.env`, database or network is needed, and real API keys are never used.
+
+## Rate limits
+
+| Route | Limit |
+|---|---|
+| `POST /auth/login` | 5 failed attempts per account and IP, 20 per IP, every 15 minutes |
+| `POST /auth/register` | 10 attempts per IP per hour |
+| `POST /conversation` | 10 messages per user per minute |
+| `POST /documents` | 20 uploads per user per hour |
+
+**Behind a reverse proxy** (Render, Railway, Nginx, ...) set `TRUST_PROXY_HOPS` to the number of proxies in front of the
+server, usually `1`. Without it all users appear to share one IP, so one person's failed logins can block everyone. Leave it
+unset when there is no proxy: clients could then fake their IP and avoid the limits.
+
+Counts are kept in memory: they reset on restart, and each server process counts separately.
+
 ## Recall across chats
 
 Messages are embedded with Cohere and searched with Atlas Vector Search, so `MONGODB_URI` must point to MongoDB Atlas
-(or an Atlas local deployment). Run this once per database; it creates the vector index and embeds existing messages:
+(or an Atlas local deployment). Run this once per database; it creates the vector indexes (messages and document chunks) and embeds existing messages:
 
 ```bash
 npm run setup:recall
@@ -99,6 +123,33 @@ Header `Authorization: Bearer <accessToken>`.
 // 401
 { "success": false, "message": "Token expired", "errors": [] }
 ```
+
+## Endpoints — `/api/v1/documents`
+
+Both need `Authorization: Bearer <accessToken>`.
+
+### `POST /`
+`multipart/form-data` with one PDF of at most 3 MB in the field `file`. The type is checked by name, MIME type and content.
+```json
+// 202: saved, and processed in the background
+{ "success": true, "message": "Document uploaded and processing",
+  "data": { "document": { "id": "…", "fileName": "report.pdf", "mimeType": "application/pdf", "size": 48213, "status": "processing",
+                          "error": null, "pageCount": 0, "chunkCount": 0, "createdAt": "…" } } }
+// 413 over 3 MB · 415 not a PDF · 422 no file
+{ "success": false, "message": "File must be at most 3 MB", "errors": [{ "field": "file", "message": "File must be at most 3 MB" }] }
+```
+
+### `GET /:documentId`
+The same `document`. Poll it until `status` is `ready`, or `failed` with the reason in `error`.
+
+### Processing
+Text is extracted page by page and split into chunks of about 300 to 500 tokens (shorter if the page is), overlapping by up to
+50. A chunk never spans two pages. Each is embedded with Cohere and stored in `documentchunks` with its text, `document`,
+`user`, `fileName` and `pageNumber`. Scanned pages have no text and are not supported.
+
+Files are saved in `backend/uploads`, or in `UPLOAD_DIR` if set; on hosts with a temporary disk, point it at a persistent one.
+Processing runs in the server process: documents interrupted by a restart are marked `failed` at the next start, so run only
+one server process per database.
 
 ## Notes
 

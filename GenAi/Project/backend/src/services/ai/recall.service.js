@@ -2,6 +2,7 @@ import { CohereEmbeddings } from "@langchain/cohere";
 import { env } from "../../config/env.js";
 import { listRecentChats } from "../../DAO/conversation.dao.js";
 import { getMessagesByConversation, saveEmbeddings, searchMessages } from "../../DAO/message.dao.js";
+import { getSummaries } from "./summary.service.js";
 
 /**
  * Recall across chats, in one of two ways:
@@ -14,7 +15,7 @@ import { getMessagesByConversation, saveEmbeddings, searchMessages } from "../..
 /** Chats shown for a broad question. */
 const MAX_CHATS = 5;
 
-/** Latest messages shown of each of those chats; its summary leaves these out. */
+/** Latest messages shown of each of those chats; its summaries leave these out. */
 const MESSAGES_PER_CHAT = 4;
 
 /** Most messages recalled for one reply. */
@@ -104,8 +105,9 @@ function formatMatch({ role, content, createdAt, title }) {
   return JSON.stringify({ date: formatDate(createdAt), chat: title, from: role, text: excerpt(content) });
 }
 
-/** One chat for a broad question. A summary repeats replies, so it follows the same web content rule. */
+/** One chat for a broad question. Summaries repeat replies, so they follow the same web content rule. */
 async function describeChat(conversation) {
+  const summaries = getSummaries(conversation);
   const untrusted = mayContainWebContent(conversation);
   const latest = await getMessagesByConversation(conversation._id, {
     limit: MESSAGES_PER_CHAT,
@@ -114,7 +116,7 @@ async function describeChat(conversation) {
   return JSON.stringify({
     lastActive: formatDate(conversation.lastUpdated),
     chat: conversation.title,
-    ...(!untrusted && conversation.summary && { summaryOfOlderMessages: conversation.summary }),
+    ...(!untrusted && summaries.length > 0 && { summaryOfOlderMessages: summaries.join("\n\n") }),
     latestMessages: latest.map(({ role, content }) => ({ from: role, text: excerpt(content) })),
   });
 }

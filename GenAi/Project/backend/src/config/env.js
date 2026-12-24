@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 
 /**
  * @typedef {"development" | "production" | "test"} NodeEnv
@@ -8,6 +9,8 @@ import "dotenv/config";
  * @typedef {Object} EnvConfig
  * @property {number} PORT                 Port the HTTP server listens on.
  * @property {NodeEnv} NODE_ENV            Runtime environment.
+ * @property {number} TRUST_PROXY_HOPS     Reverse proxies in front of the server; 0 when there are none.
+ * @property {string} UPLOAD_DIR           Folder for uploaded documents; `backend/uploads` by default.
  * @property {string} MONGODB_URI          MongoDB connection string.
  * @property {string} ACCESS_TOKEN_SECRET  Secret used to sign access tokens.
  * @property {string} REFRESH_TOKEN_SECRET Secret used to sign refresh tokens.
@@ -36,6 +39,11 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
 }
 
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+  throw new Error("TRUST_PROXY_HOPS must be a whole number, 0 or more");
+}
+
 if (process.env.ACCESS_TOKEN_SECRET === process.env.REFRESH_TOKEN_SECRET) {
   throw new Error("ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different");
 }
@@ -47,6 +55,8 @@ if (process.env.ACCESS_TOKEN_SECRET === process.env.REFRESH_TOKEN_SECRET) {
 export const env = Object.freeze({
   PORT: port,
   NODE_ENV: /** @type {NodeEnv} */ (nodeEnv),
+  TRUST_PROXY_HOPS: trustProxyHops,
+  UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR?.trim() || path.join(import.meta.dirname, "../../uploads")),
   MONGODB_URI: /** @type {string} */ (process.env.MONGODB_URI),
   ACCESS_TOKEN_SECRET: /** @type {string} */ (process.env.ACCESS_TOKEN_SECRET),
   REFRESH_TOKEN_SECRET: /** @type {string} */ (process.env.REFRESH_TOKEN_SECRET),

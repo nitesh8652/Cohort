@@ -11,10 +11,14 @@ import apiRoutes from "./routes/index.routes.js";
  */
 const app = express();
 
+// Behind a reverse proxy, req.ip is the proxy's address unless Express is told
+// how many proxies to trust, and the rate limits would treat everyone as one user.
+if (env.TRUST_PROXY_HOPS > 0) app.set("trust proxy", env.TRUST_PROXY_HOPS);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+if (env.NODE_ENV !== "test") app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
 app.use("/api/v1", apiRoutes);
 

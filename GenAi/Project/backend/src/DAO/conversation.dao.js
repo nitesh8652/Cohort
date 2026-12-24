@@ -35,7 +35,7 @@ export async function findConversationByIdForUser(conversationId, userId) {
  */
 export async function listConversationsByUser(userId, { limit = 20, skip = 0 } = {}) {
   return ConversationModel.find({ user: userId })
-    .select("-summary -summarizedCount")
+    .select("-summary -summaries -summarizedCount")
     .sort({ lastUpdated: -1 })
     .skip(skip)
     .limit(limit)
@@ -100,17 +100,18 @@ export async function hasUsedWebSearch(conversationId) {
 }
 
 /**
- * Save a conversation's summary, unless another request already moved it past
+ * Replace a conversation's summaries, unless another request already moved them past
  * `from`. Doesn't count as activity, so `lastUpdated` stays the same.
  * @param {Id} conversationId Conversation id.
- * @param {{ summary: string, from: number, to: number }} update Messages covered before and after.
+ * @param {{ summaries: string[], from: number, to: number }} update Messages covered before and after.
  * @returns {Promise<void>}
  */
-export async function saveConversationSummary(conversationId, { summary, from, to }) {
+export async function saveConversationSummaries(conversationId, { summaries, from, to }) {
   await ConversationModel.updateOne(
     // Conversations created before summaries existed have no count stored.
     { _id: conversationId, summarizedCount: from === 0 ? { $in: [0, null] } : from },
-    { summary, summarizedCount: to },
+    // `summaries` now includes the old single summary, if there was one.
+    { summaries, summary: "", summarizedCount: to },
     { timestamps: false },
   ).exec();
 }

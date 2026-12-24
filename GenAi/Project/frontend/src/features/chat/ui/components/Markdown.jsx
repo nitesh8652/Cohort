@@ -49,6 +49,9 @@ const components = {
   a: ({ node, ...props }) => (
     <a className="text-accent underline underline-offset-2 hover:text-accent-strong" target="_blank" rel="noreferrer" {...props} />
   ),
+  // Never load images from a reply: a web page can trick the model into writing
+  // one whose URL carries the user's data, and the browser would send it at once.
+  img: ({ alt }) => <span className="text-muted">[image{alt ? `: ${alt}` : ""}]</span>,
   blockquote: ({ node, ...props }) => <blockquote className="my-4 border-l-2 border-line pl-4 text-muted" {...props} />,
   hr: () => <hr className="my-6 border-line" />,
   table: ({ node, ...props }) => (

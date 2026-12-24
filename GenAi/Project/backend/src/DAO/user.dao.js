@@ -59,3 +59,5 @@ export async function updateRefreshToken(id, refreshToken) {
 export async function clearRefreshToken(id) {
   return UserModel.findByIdAndUpdate(id, { refreshToken: null }, { returnDocument: "after" }).exec();
 }
+
+

@@ -12,8 +12,9 @@
  * @property {string} title
  * @property {string} lastMessage
  * @property {boolean} usedWebSearch Web content entered the chat, so it can't save memory.
- * @property {string} summary Summary of the oldest messages.
- * @property {number} summarizedCount How many of the oldest messages `summary` covers.
+ * @property {string[]} summaries Summaries of the oldest messages, oldest first.
+ * @property {string} summary Single summary used before `summaries`. Read both with `getSummaries`.
+ * @property {number} summarizedCount How many of the oldest messages the summaries cover.
  * @property {Date} createdAt
  * @property {Date} lastUpdated
  */

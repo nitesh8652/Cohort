@@ -1,16 +1,20 @@
 import { createMiddleware, ToolMessage } from "langchain";
 import { hasUsedWebSearch, markWebSearchUsed } from "../../DAO/conversation.dao.js";
+import { calculator } from "./calculator.tool.js";
 import { setUserContext } from "./memory.tool.js";
 
 const isMemoryTool = (name) => name === setUserContext.name;
+
+/** Tools that only return what they compute, so they can't bring in web content. */
+const TRUSTED_TOOLS = new Set([calculator.name]);
 
 /** A tool result telling the model the call was refused or failed. */
 const refuse = (toolCall, content) =>
   new ToolMessage({ content, tool_call_id: toolCall.id, name: toolCall.name, status: "error" });
 
-/** Whether any tool other than the memory one was called in this run. */
-const calledOtherTool = (messages) =>
-  messages.some((message) => message.tool_calls?.some((call) => !isMemoryTool(call.name)));
+/** Whether any tool that may bring in web content was called in this run. */
+const calledUntrustedTool = (messages) =>
+  messages.some((message) => message.tool_calls?.some((call) => !isMemoryTool(call.name) && !TRUSTED_TOOLS.has(call.name)));
 
 /**
  * Run the tool. A failed tool is reported to the model instead of ending the
@@ -31,7 +35,7 @@ async function runTool(request, handler) {
  * text written to trick the model into saving something (prompt injection), so
  * this is enforced here in code rather than asked of the model.
  *
- * Once a conversation uses any tool other than the memory one, it can never save
+ * Once a conversation uses any tool other than the memory and trusted ones, it can never save
  * memory again: later messages still see earlier replies, which may repeat what
  * the page said. New tools are treated as untrusted by default.
  */
@@ -40,6 +44,8 @@ export const memoryGuard = createMiddleware({
   wrapToolCall: async (request, handler) => {
     const { toolCall, state, runtime } = request;
     const conversationId = runtime.configurable?.conversationId;
+
+    if (TRUSTED_TOOLS.has(toolCall.name)) return runTool(request, handler);
 
     if (!isMemoryTool(toolCall.name)) {
       // Mark first: if that fails, the web content must not come in unmarked.
@@ -54,7 +60,7 @@ export const memoryGuard = createMiddleware({
 
     let blocked = true;
     try {
-      blocked = calledOtherTool(state.messages) || (await hasUsedWebSearch(conversationId));
+      blocked = calledUntrustedTool(state.messages) || (await hasUsedWebSearch(conversationId));
     } catch (error) {
       console.error("[memory] could not check the conversation, save blocked:", error?.message ?? error);
     }

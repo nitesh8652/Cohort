@@ -26,12 +26,17 @@ export const conversationSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
-    // Summary of the oldest messages, sent to the model in place of them.
+    // Summaries of the oldest messages, oldest first, sent to the model in place of them.
+    summaries: {
+      type: [String],
+      default: []
+    },
+    // Single summary used before `summaries`; moved into it by the next update.
     summary: {
       type: String,
       default: ""
     },
-    // How many messages, counted from the oldest, `summary` covers.
+    // How many messages, counted from the oldest, the summaries cover.
     summarizedCount: {
       type: Number,
       default: 0

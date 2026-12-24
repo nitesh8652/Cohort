@@ -1,6 +1,7 @@
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { env } from "./config/env.js";
+import { failInterruptedDocuments } from "./services/document/ingest.service.js";
 
 /**
  * Connect to MongoDB, then start the HTTP server.
@@ -9,6 +10,7 @@ import { env } from "./config/env.js";
  */
 async function start() {
   await connectDB();
+  await failInterruptedDocuments();
 
   const server = app.listen(env.PORT, (error) => {
     if (error) throw error;
