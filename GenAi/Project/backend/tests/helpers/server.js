@@ -33,13 +33,16 @@ export async function startApp() {
   };
 
   /** Send a chat message and read the whole reply. */
-  const send = async (token, conversation, content = "Hello there, assistant") => {
-    const response = await request("POST", "/conversation", { token, body: { content, conversation: conversation.id } });
+  const send = async (token, conversation, content = "Hello there, assistant", documents, model) => {
+    const response = await request("POST", "/conversation", { token, body: { content, conversation: conversation?.id, documents, model } });
     const text = await response.text();
     if (!response.ok) return { status: response.status, ...JSON.parse(text) };
     const events = text.split("\n\n").filter(Boolean).map((line) => JSON.parse(line.slice("data: ".length)));
     return {
       status: response.status,
+      conversationId: events[0].conversationId,
+      statuses: events.filter((e) => "status" in e).map((e) => e.status),
+      sources: events.findLast((e) => e.sources)?.sources,
       reply: events.map((e) => e.chunk ?? "").join(""),
       error: events.find((e) => e.error)?.error,
     };

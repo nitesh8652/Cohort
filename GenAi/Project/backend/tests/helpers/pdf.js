@@ -1,3 +1,5 @@
+import { createCanvas } from "@napi-rs/canvas";
+
 const escape = (text) => text.replace(/[\\()]/g, "\\$&");
 
 /** Break text into lines of about 90 characters. */
@@ -50,4 +52,37 @@ export function makePdf(pages, { size } = {}) {
     file = build(size - file.length + size - build(0).length); // the xref offset may have grown a few digits
   }
   return Buffer.from(file, "latin1");
+}
+
+/** A small grey JPEG. */
+export const makeJpeg = () => {
+  const canvas = createCanvas(60, 80);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ccc";
+  context.fillRect(0, 0, 60, 80);
+  return canvas.toBuffer("image/jpeg");
+};
+
+/**
+ * Build a PDF where each page is either "scan", a full-page image, or typed text.
+ * @param {string[]} pages
+ */
+export function makeScan(pages) {
+  const jpeg = makeJpeg().toString("latin1");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Type /XObject /Subtype /Image /Width 60 /Height 80 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n${jpeg}\nendstream`,
+  ];
+  pages.forEach((page, i) => {
+    const text = wrap(page || " ").map((line, n) => `1 0 0 1 50 ${750 - n * 12} Tm (${escape(line)}) Tj`).join("\n");
+    const content = page === "scan" ? "q 612 0 0 792 0 0 cm /I Do Q" : `BT /F1 10 Tf\n${text}\nET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> /XObject << /I 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    );
+  });
+  const body = objects.map((object, i) => `${i + 1} 0 obj\n${object}\nendobj\n`).join("");
+  return Buffer.from(`%PDF-1.4\n${body}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n%%EOF`, "latin1"); // PDF.js finds the objects itself
 }

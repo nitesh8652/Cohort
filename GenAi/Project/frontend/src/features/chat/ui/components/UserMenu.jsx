@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useTheme } from "../../../../app/theme.jsx";
-import { ChevronDownIcon, LogoutIcon, MoonIcon, SunIcon } from "../../../../shared/ui/Icons.jsx";
+import { BookmarkIcon, ChevronDownIcon, LogoutIcon, MoonIcon, SunIcon } from "../../../../shared/ui/Icons.jsx";
 import { useAuth } from "../../../auth/hooks/useAuth.js";
 
 function Avatar({ name }) {
@@ -15,8 +16,8 @@ function Avatar({ name }) {
 }
 
 /**
- * Account button at the foot of the sidebar; opens a menu with the theme
- * switch and sign-out.
+ * Account button at the foot of the sidebar; opens a menu with the memory
+ * page, the theme switch and sign-out.
  * @param {{ collapsed?: boolean }} props `collapsed` shows only the avatar.
  */
 export function UserMenu({ collapsed = false }) {
@@ -54,6 +55,10 @@ export function UserMenu({ collapsed = false }) {
           }`}
         >
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{collapsed ? user.email : "Settings"}</p>
+          <Link to="/settings/memory" role="menuitem" className={itemClass}>
+            <BookmarkIcon className="size-4" />
+            Memory
+          </Link>
           <button type="button" role="menuitem" onClick={toggleTheme} className={itemClass}>
             {theme === "dark" ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
             {theme === "dark" ? "Light theme" : "Dark theme"}

@@ -1,18 +1,16 @@
 import { createMiddleware, ToolMessage } from "langchain";
 import { hasUsedWebSearch, markWebSearchUsed } from "../../DAO/conversation.dao.js";
 import { calculator } from "./calculator.tool.js";
-import { setUserContext } from "./memory.tool.js";
+import { isMemoryTool } from "./memory.tool.js";
 
-const isMemoryTool = (name) => name === setUserContext.name;
-
-/** Tools that only return what they compute, so they can't bring in web content. */
+/** Tools that only return what they compute, so they can't bring in outside content. */
 const TRUSTED_TOOLS = new Set([calculator.name]);
 
 /** A tool result telling the model the call was refused or failed. */
 const refuse = (toolCall, content) =>
   new ToolMessage({ content, tool_call_id: toolCall.id, name: toolCall.name, status: "error" });
 
-/** Whether any tool that may bring in web content was called in this run. */
+/** Whether any tool that may bring in web or document content was called in this run. */
 const calledUntrustedTool = (messages) =>
   messages.some((message) => message.tool_calls?.some((call) => !isMemoryTool(call.name) && !TRUSTED_TOOLS.has(call.name)));
 
@@ -31,13 +29,13 @@ async function runTool(request, handler) {
 }
 
 /**
- * Keep web content out of the user's long-term memory. A web page can contain
+ * Keep web and document content out of the user's long-term memory. A web page or file can contain
  * text written to trick the model into saving something (prompt injection), so
  * this is enforced here in code rather than asked of the model.
  *
  * Once a conversation uses any tool other than the memory and trusted ones, it can never save
  * memory again: later messages still see earlier replies, which may repeat what
- * the page said. New tools are treated as untrusted by default.
+ * the page or file said. New tools are treated as untrusted by default.
  */
 export const memoryGuard = createMiddleware({
   name: "MemoryGuard",
@@ -48,7 +46,7 @@ export const memoryGuard = createMiddleware({
     if (TRUSTED_TOOLS.has(toolCall.name)) return runTool(request, handler);
 
     if (!isMemoryTool(toolCall.name)) {
-      // Mark first: if that fails, the web content must not come in unmarked.
+      // Mark first: if that fails, the content must not come in unmarked.
       try {
         await markWebSearchUsed(conversationId);
       } catch (error) {
@@ -68,7 +66,7 @@ export const memoryGuard = createMiddleware({
 
     return refuse(
       toolCall,
-      "Not saved. Memory is locked in this conversation because it used web search. Do not try again. " +
+      "Not saved. Memory is locked in this conversation because it used web search or an attached file. Do not try again. " +
         "If the user asked you to remember something, tell them it was not saved and that they can ask again in a new chat.",
     );
   },

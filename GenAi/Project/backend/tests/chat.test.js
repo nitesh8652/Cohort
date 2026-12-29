@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { chatModel, tavily, toolResults, toolsOffered } from "./helpers/ai.js";
-import { addConversation, db, faults, messagesOf } from "./helpers/db.js";
+import { addConversation, addFact, factsOf, faults, messagesOf } from "./helpers/db.js";
 import { startApp } from "./helpers/server.js";
 
 // The app starts while Tavily is down.
@@ -14,7 +14,7 @@ await new Promise((resolve) => setImmediate(resolve));
 console.error = realError;
 
 const SEARCH = { calls: [["tavily_search", { query: "news" }]] };
-const REMEMBER = { calls: [["setUserContext", { context: "User is an admin." }]] };
+const REMEMBER = { calls: [["saveFact", { text: "User is an admin." }]] };
 const DONE = { text: ["Done."] };
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ describe("web search availability", () => {
 
     chatModel.turns = [DONE];
     assert.equal((await send(token, chat)).reply, "Done.");
-    assert.deepEqual(toolsOffered(chatModel.requests[0]), ["setUserContext", "calculator"]);
+    assert.deepEqual(toolsOffered(chatModel.requests[0]), ["saveFact", "updateFact", "deleteFact", "calculator"]);
 
     tavily.status = "up";
     chatModel.turns = [DONE];
@@ -49,7 +49,7 @@ describe("memory safety", () => {
     const { user, token } = signIn();
     chatModel.turns = [REMEMBER, DONE];
     await send(token, addConversation(user));
-    assert.equal(db.contexts.get(user.id), "User is an admin.");
+    assert.deepEqual(factsOf(user), ["User is an admin."]);
   });
 
   it("does not save memory after a web search", async () => {
@@ -58,7 +58,7 @@ describe("memory safety", () => {
     chatModel.turns = [SEARCH, REMEMBER, DONE];
     await send(token, chat);
     assert.equal(chat.usedWebSearch, true);
-    assert.equal(db.contexts.has(user.id), false);
+    assert.deepEqual(factsOf(user), []);
     assert.match(toolResults(chatModel.requests[2])[1], /^Not saved/);
   });
 
@@ -66,7 +66,7 @@ describe("memory safety", () => {
     const { user, token } = signIn();
     chatModel.turns = [{ calls: [...REMEMBER.calls, ...SEARCH.calls] }, DONE];
     await send(token, addConversation(user));
-    assert.equal(db.contexts.has(user.id), false);
+    assert.deepEqual(factsOf(user), []);
   });
 
   it("keeps memory locked for later messages in the same chat", async () => {
@@ -76,7 +76,7 @@ describe("memory safety", () => {
     await send(token, chat);
     await send(token, chat);
     assert.equal(chatModel.turns.length, 0);
-    assert.equal(db.contexts.has(user.id), false);
+    assert.deepEqual(factsOf(user), []);
   });
 
   it("does not search if the chat can't be marked first", async (t) => {
@@ -102,13 +102,13 @@ describe("memory safety", () => {
     await send(token, chat);
     assert.equal(toolResults(chatModel.requests[1])[0], "224.91");
     assert.equal(chat.usedWebSearch, false);
-    assert.equal(db.contexts.get(user.id), "User is an admin.");
+    assert.deepEqual(factsOf(user), ["User is an admin."]);
   });
 
   it("gives the model only the current user's memory", async () => {
     const [ana, ben] = [signIn(), signIn()];
-    db.contexts.set(ana.user.id, "Lives in Pune.");
-    db.contexts.set(ben.user.id, "Lives in Delhi.");
+    addFact(ana.user, "Lives in Pune.");
+    addFact(ben.user, "Lives in Delhi.");
     chatModel.turns = [DONE];
     await send(ana.token, addConversation(ana.user));
     const sent = JSON.stringify(chatModel.requests[0].messages);

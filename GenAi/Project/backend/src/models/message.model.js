@@ -1,6 +1,29 @@
 import mongoose from "mongoose";
+import { DOCUMENT_UNITS } from "./document.model.js";
 
 export const MESSAGE_ROLES = ["user", "assistant", "tool"];
+
+/** Part of a document cited in a reply; `number` is how the text refers to it, like [2]. */
+const sourceSchema = new mongoose.Schema(
+  {
+    number: { type: Number, required: true },
+    document: { type: mongoose.Schema.Types.ObjectId, ref: "Document", required: true },
+    fileName: { type: String, required: true },
+    unit: { type: String, enum: DOCUMENT_UNITS, required: true },
+    pageNumber: { type: Number, required: true },
+    excerpt: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+/** File sent with a user message. */
+const messageFileSchema = new mongoose.Schema(
+  {
+    document: { type: mongoose.Schema.Types.ObjectId, ref: "Document", required: true },
+    fileName: { type: String, required: true },
+  },
+  { _id: false },
+);
 
 /**
  * Message schema. Each message belongs to a conversation; only `createdAt`
@@ -21,6 +44,16 @@ export const messageSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Conversation",
       required: true,
+    },
+    // Only on user messages sent with files.
+    files: {
+      type: [messageFileSchema],
+      default: undefined
+    },
+    // Only on replies that cite documents.
+    sources: {
+      type: [sourceSchema],
+      default: undefined
     },
     // Set together once the message is embedded, for recall from other chats.
     user: {

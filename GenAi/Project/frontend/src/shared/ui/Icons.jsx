@@ -38,6 +38,18 @@ export const ArrowUpIcon = (p) => (
   </Icon>
 );
 
+export const ArrowLeftIcon = (p) => (
+  <Icon {...p} strokeWidth={2}>
+    <path d="M19 12H5m6-6-6 6 6 6" />
+  </Icon>
+);
+
+export const BookmarkIcon = (p) => (
+  <Icon {...p}>
+    <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" />
+  </Icon>
+);
+
 export const StopIcon = ({ className = "size-3.5" }) => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor">
     <rect x="5" y="5" width="14" height="14" rx="2.5" />
@@ -97,6 +109,24 @@ export const PencilIcon = (p) => (
 export const TrashIcon = (p) => (
   <Icon {...p}>
     <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M10 11v5M14 11v5" />
+  </Icon>
+);
+
+export const PaperclipIcon = (p) => (
+  <Icon {...p}>
+    <path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+  </Icon>
+);
+
+export const FileIcon = (p) => (
+  <Icon {...p}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5ZM14 3v5h5M9 13h6M9 17h4" />
+  </Icon>
+);
+
+export const CloseIcon = (p) => (
+  <Icon {...p} strokeWidth={2}>
+    <path d="M6 6l12 12M18 6 6 18" />
   </Icon>
 );
 

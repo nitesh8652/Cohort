@@ -5,8 +5,10 @@ import { MenuIcon, PlusIcon } from "../../../../shared/ui/Icons.jsx";
 import { LogoMark } from "../../../../shared/ui/Logo.jsx";
 import { Spinner } from "../../../../shared/ui/Spinner.jsx";
 import { selectAuthUser } from "../../../auth/state/auth.slice.js";
+import { useAttachments } from "../../hooks/useAttachments.js";
 import { useChat } from "../../hooks/useChat.js";
 import { useConversations } from "../../hooks/useConversations.js";
+import { useModels } from "../../hooks/useModels.js";
 import { Composer } from "../components/Composer.jsx";
 import { MessageItem } from "../components/MessageItem.jsx";
 import { Sidebar } from "../components/Sidebar.jsx";
@@ -52,11 +54,16 @@ export default function ChatPage() {
 
   const user = useSelector(selectAuthUser);
   const { conversations, status, rename, remove } = useConversations();
+  const files = useAttachments(conversationId);
   const { messages, loadStatus, isStreaming, send, stop } = useChat(conversationId, {
     onCreated: (id) => navigate(`/chat/${id}`),
+    onAccepted: files.setChatId,
+    onRejected: files.giveBack,
     // Give the text back for editing. Wait a frame: a new chat swaps composers.
     onUnsent: (text) => requestAnimationFrame(() => composerRef.current?.setText(text)),
+    onLimit: (model, message) => models.refuse(model, message),
   });
+  const models = useModels(isStreaming);
 
   // --- Sidebar: open by default on desktop (remembered), closed on mobile.
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -97,10 +104,22 @@ export default function ChatPage() {
     if (el) pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
   };
 
-  useLayoutEffect(() => {
+  const scrollToEnd = useCallback(() => {
     const el = scrollRef.current;
     if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, []);
+
+  useLayoutEffect(scrollToEnd, [messages, scrollToEnd]);
+
+  // Also while something opens or closes by animation, between two messages.
+  const followHeight = useCallback(
+    (/** @type {HTMLDivElement} */ node) => {
+      const observer = new ResizeObserver(scrollToEnd);
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [scrollToEnd],
+  );
 
   useEffect(() => {
     pinnedRef.current = true;
@@ -108,7 +127,7 @@ export default function ChatPage() {
 
   const handleSend = (text) => {
     pinnedRef.current = true;
-    send(text);
+    send(text, files.takeForMessage(), models.current?.id);
   };
 
   const title = conversations.find((c) => c._id === conversationId)?.title;
@@ -168,7 +187,7 @@ export default function ChatPage() {
                 </h2>
               </div>
 
-              <Composer ref={composerRef} onSend={handleSend} onStop={stop} isStreaming={isStreaming} autoFocus />
+              <Composer ref={composerRef} onSend={handleSend} onStop={stop} isStreaming={isStreaming} files={files} models={models} autoFocus />
 
               <ul className="mt-4 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -189,7 +208,7 @@ export default function ChatPage() {
           /* ---------- Conversation ---------- */
           <>
             <div ref={scrollRef} onScroll={onScroll} className="scroll-thin flex-1 overflow-y-auto">
-              <div className="mx-auto w-full max-w-3xl space-y-8 px-4 pt-4 pb-10 sm:px-6">
+              <div ref={followHeight} className="mx-auto w-full max-w-3xl space-y-8 px-4 pt-4 pb-10 sm:px-6">
                 {loadStatus === "loading" && (
                   <div className="grid place-items-center py-20 text-muted" role="status">
                     <Spinner className="size-6" />
@@ -215,6 +234,8 @@ export default function ChatPage() {
                 onSend={handleSend}
                 onStop={stop}
                 isStreaming={isStreaming}
+                files={files}
+                models={models}
                 placeholder="Reply to talkin…"
                 autoFocus
               />

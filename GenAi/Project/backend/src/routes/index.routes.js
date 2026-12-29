@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRoutes from './auth.routes.js'
 import conversationRoutes from './conversation.routes.js'
 import documentRoutes from './document.routes.js'
+import memoryRoutes from './memory.routes.js'
 
 const router = Router()
 router.use('/auth',(_req, res, next)=>{
@@ -10,5 +11,6 @@ router.use('/auth',(_req, res, next)=>{
 }, authRoutes)
 router.use("/conversation",conversationRoutes)
 router.use("/documents", documentRoutes)
+router.use("/memory", memoryRoutes)
 
 export default router

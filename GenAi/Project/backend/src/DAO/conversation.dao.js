@@ -77,7 +77,47 @@ export async function updateConversationTitle(conversationId, userId, title) {
 }
 
 /**
- * Record that a conversation used web search. Never unset.
+ * Add documents to a conversation, skipping those it already has.
+ * @param {Id} conversationId Conversation id.
+ * @param {Id[]} documentIds
+ * @returns {Promise<void>}
+ */
+export async function attachDocuments(conversationId, documentIds) {
+  await ConversationModel.updateOne(
+    { _id: conversationId },
+    { $addToSet: { documents: { $each: documentIds } }, $set: { hadFiles: true } },
+  ).exec();
+}
+
+/**
+ * Remove a document from the conversation it is in, if any.
+ * @param {Id} documentId
+ * @returns {Promise<void>}
+ */
+export async function detachDocument(documentId) {
+  await ConversationModel.updateMany(
+    { documents: documentId },
+    { $pull: { documents: documentId } },
+    { timestamps: false },
+  ).exec();
+}
+
+/**
+ * Whether any of the documents is in a conversation other than the given one.
+ * @param {Id[]} documentIds
+ * @param {Id} [conversationId]
+ * @returns {Promise<boolean>}
+ */
+export async function isInOtherConversation(documentIds, conversationId) {
+  const found = await ConversationModel.exists({
+    documents: { $in: documentIds },
+    ...(conversationId && { _id: { $ne: conversationId } }),
+  }).exec();
+  return found !== null;
+}
+
+/**
+ * Record that web or document content entered a conversation. Never unset.
  * @param {Id} conversationId Conversation id.
  * @returns {Promise<void>}
  * @throws {Error} When the conversation doesn't exist.
@@ -88,7 +128,7 @@ export async function markWebSearchUsed(conversationId) {
 }
 
 /**
- * Whether a conversation ever used web search.
+ * Whether web or document content ever entered a conversation.
  * @param {Id} conversationId Conversation id.
  * @returns {Promise<boolean>}
  * @throws {Error} When the conversation doesn't exist.
@@ -117,7 +157,7 @@ export async function saveConversationSummaries(conversationId, { summaries, fro
 }
 
 /**
- * Delete a conversation owned by the user, along with all its messages.
+ * Delete a conversation owned by the user, along with all its messages. Its documents are kept.
  * @param {Id} conversationId Conversation id.
  * @param {Id} userId Expected owner.
  * @returns {Promise<boolean>} `true` if a conversation was deleted.
@@ -129,3 +169,14 @@ export async function deleteConversation(conversationId, userId) {
   return true;
 }
 
+/**
+ * Titles of those of the given conversations that still exist and belong to the user.
+ * @param {string[]} conversationIds
+ * @param {string} userId Expected owner.
+ * @returns {Promise<Map<string, string>>} Titles by id.
+ */
+export async function findConversationTitles(conversationIds, userId) {
+  if (conversationIds.length === 0) return new Map();
+  const found = await ConversationModel.find({ _id: { $in: conversationIds }, user: userId }).select("title").lean().exec();
+  return new Map(found.map(({ _id, title }) => [String(_id), title]));
+}

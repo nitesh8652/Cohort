@@ -17,10 +17,17 @@ const PREVIEW_LENGTH = 200;
  * @param {Id} conversationId Conversation id.
  * @param {MessageRole} role Who sent the message.
  * @param {string} content Message text.
+ * @param {Pick<Message, "files" | "sources">} [extras] Files sent with it, or documents the text cites.
  * @returns {Promise<import("mongoose").HydratedDocument<Message>>} The created message.
  */
-export async function addMessage(conversationId, role, content) {
-  const message = await MessageModel.create({ conversation: conversationId, role, content });
+export async function addMessage(conversationId, role, content, { files = [], sources = [] } = {}) {
+  const message = await MessageModel.create({
+    conversation: conversationId,
+    role,
+    content,
+    ...(files.length > 0 && { files }),
+    ...(sources.length > 0 && { sources }),
+  });
   await ConversationModel.updateOne(
     { _id: conversationId },
     { lastMessage: content.slice(0, PREVIEW_LENGTH) },

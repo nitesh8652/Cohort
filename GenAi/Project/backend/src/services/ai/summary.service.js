@@ -4,6 +4,7 @@ import * as z from "zod";
 import { env } from "../../config/env.js";
 import { saveConversationSummaries } from "../../DAO/conversation.dao.js";
 import { getMessagesAfter } from "../../DAO/message.dao.js";
+import { readableContent } from "../../utils/citations.js";
 
 /**
  * Older messages reach the chat model as a list of summaries, oldest first.
@@ -90,7 +91,7 @@ export async function updateSummary(conversation) {
     const waiting = await getMessagesAfter(_id, summarizedCount);
     if (waiting.length < KEEP_RECENT + BLOCK_SIZE) return;
 
-    const block = waiting.slice(0, BLOCK_SIZE).map(({ role, content }) => ({ role, content }));
+    const block = waiting.slice(0, BLOCK_SIZE).map((message) => ({ role: message.role, content: readableContent(message) }));
     const added = await summarize(BLOCK_PROMPT, { messages: block });
 
     await saveConversationSummaries(_id, {

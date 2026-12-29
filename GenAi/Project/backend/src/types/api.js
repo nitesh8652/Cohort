@@ -22,6 +22,7 @@
  * @property {false} success
  * @property {string} message
  * @property {ApiFieldError[]} errors Always present; `[]` when not field-specific.
+ * @property {string} [code]          Names an error the client handles in its own way, such as `MODEL_LIMIT`.
  * @property {string} [stack]         Only outside production.
  */
 

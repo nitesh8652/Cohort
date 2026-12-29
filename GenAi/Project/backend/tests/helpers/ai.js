@@ -5,18 +5,28 @@ import { tool } from "langchain";
 import { z } from "zod";
 
 /** Stand-in for Tavily. `status` is "up", "down" or "hanging". */
-export const tavily = { status: "up", page: "A web page." };
+export const tavily = { searches: [],  status: "up", page: "A web page." };
 
-const webSearch = tool(async () => tavily.page, {
+const webSearch = tool(async (args) => {
+  tavily.searches.push(args);
+  return tavily.page;
+}, {
   name: "tavily_search",
   description: "Search the web",
-  schema: z.object({ query: z.string() }),
+  schema: z.object({ query: z.string(), include_domains: z.array(z.string()).optional() }),
+});
+
+// Tavily's server has more tools than search, which must not reach the model.
+const webExtract = tool(async () => tavily.page, {
+  name: "tavily_extract",
+  description: "Open web pages",
+  schema: z.object({ urls: z.array(z.string()) }),
 });
 
 MCPAdapter.prototype.listTools = async () => {
   if (tavily.status === "down") throw new Error("Tavily is down");
   if (tavily.status === "hanging") return new Promise(() => {});
-  return [webSearch];
+  return [webExtract, webSearch];
 };
 
 CohereEmbeddings.prototype.embedQuery = async () => [1];
@@ -33,11 +43,13 @@ ChatGroq.prototype.withStructuredOutput = () => ({ invoke: (messages) => summari
  */
 export const chatModel = { turns: [], requests: [] };
 
+export const CHAT_URLS = ["https://api.openai.com/v1/chat/completions", "https://api.cohere.ai/compatibility/v1/chat/completions"];
+
 let replies = 0;
 const passThrough = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
-  if (!url.startsWith("https://api.cohere.ai/compatibility/v1/chat/completions")) return passThrough(input, init);
+  if (!CHAT_URLS.includes(url)) return passThrough(input, init);
 
   chatModel.requests.push(JSON.parse(init.body));
   const turn = chatModel.turns.shift();
@@ -65,7 +77,7 @@ globalThis.fetch = async (input, init) => {
         else init.signal?.addEventListener("abort", () => controller.error(init.signal.reason));
         return;
       }
-      controller.enqueue(event({}, turn.calls ? "tool_calls" : "stop"));
+      controller.enqueue(event({}, turn.finish ?? (turn.calls ? "tool_calls" : "stop")));
       controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       controller.close();
     },

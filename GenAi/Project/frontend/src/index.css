@@ -101,6 +101,39 @@
   animation: caret-blink 1s steps(1) infinite;
 }
 
+/* What the assistant is doing. Opens and closes by height, so nothing jumps. */
+.thinking-line {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 250ms ease, opacity 200ms ease, visibility 250ms;
+}
+
+.thinking-line[data-active="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+@keyframes thinking-dot {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.thinking-dot { animation: thinking-dot 1.4s ease-in-out infinite; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+.fade-in { animation: fade-in 250ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-line { transition: none; }
+  .thinking-dot, .fade-in { animation: none; }
+}
+
 /* Logo: black wordmark on light theme, white wordmark on dark theme. */
 .logo-on-dark { display: none; }
 :root[data-theme="dark"] .logo-on-light { display: none; }

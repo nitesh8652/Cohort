@@ -4,6 +4,7 @@ import LoginPage from "../features/auth/ui/pages/LoginPage.jsx";
 import RegisterPage from "../features/auth/ui/pages/RegisterPage.jsx";
 import { GuestRoute, ProtectedRoute } from "../features/auth/ui/components/RouteGuards.jsx";
 import ChatPage from "../features/chat/ui/pages/ChatPage.jsx";
+import MemoryPage from "../features/memory/ui/pages/MemoryPage.jsx";
 
 /** Application routes. */
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
             <Route index element={null} />
             <Route path="chat/:conversationId" element={null} />
           </Route>
+          <Route path="settings/memory" element={<MemoryPage />} />
         </Route>
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />

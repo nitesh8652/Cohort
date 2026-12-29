@@ -32,18 +32,36 @@ Uses Node's built-in test runner. The real app runs over HTTP; only MongoDB, the
 | `POST /auth/login` | 5 failed attempts per account and IP, 20 per IP, every 15 minutes |
 | `POST /auth/register` | 10 attempts per IP per hour |
 | `POST /conversation` | 10 messages per user per minute |
+| `POST /conversation`, GPT-5.4 mini | 10,000 tokens per user per day (`GPT_DAILY_TOKENS`) |
+| `POST /conversation`, Command A+ | 7 messages per user per day (`COMMAND_DAILY_MESSAGES`) |
 | `POST /documents` | 20 uploads per user per hour |
 
 **Behind a reverse proxy** (Render, Railway, Nginx, ...) set `TRUST_PROXY_HOPS` to the number of proxies in front of the
 server, usually `1`. Without it all users appear to share one IP, so one person's failed logins can block everyone. Leave it
 unset when there is no proxy: clients could then fake their IP and avoid the limits.
 
-Counts are kept in memory: they reset on restart, and each server process counts separately.
+Counts are kept in memory: they reset on restart, and each server process counts separately. The daily limits are the exception:
+they are kept in the `usages` collection and start again at midnight in India.
+
+Daily tokens count only the text the user sees: their message and the reply. Instructions, history and file text are billed by OpenAI
+too, often several times as much, so also set a spending limit in the OpenAI dashboard. A reply is at most 3,000 tokens.
+
+When a limit is reached the answer is a 429 with `"code": "MODEL_LIMIT"`, and nothing is saved. The client then offers the other
+model, but never switches by itself, as that sends the text to another company. The same code is used when Cohere refuses because all users together
+reached its limit. `GET /conversation/models` gives what each user has used, and `resetsAt`.
+
+## Chat model
+
+The user chooses the model that writes the replies in the message box: OpenAI's `gpt-5.4-mini-2026-03-17`, offered and used by
+default when `OPEN_AI_API_KEY` is set, or Cohere's `command-a-plus-05-2026`. `GET /conversation/models` lists them as `{ id, name }`,
+the default first, and `POST /conversation` takes the `id` as `model`. They are set up in `src/services/ai/main.service.js`. `COHERE_KEY` is needed
+either way, for embeddings, reranking and scans. Titles and summaries use Groq.
 
 ## Recall across chats
 
 Messages are embedded with Cohere and searched with Atlas Vector Search, so `MONGODB_URI` must point to MongoDB Atlas
-(or an Atlas local deployment). Run this once per database; it creates the vector indexes (messages and document chunks) and embeds existing messages:
+(or an Atlas local deployment). Run this once per database; it creates the search indexes (one for messages, two for document chunks) and embeds existing messages. Run it
+again after an update that adds an index. The three indexes are the most a free Atlas cluster allows:
 
 ```bash
 npm run setup:recall
@@ -126,30 +144,109 @@ Header `Authorization: Bearer <accessToken>`.
 
 ## Endpoints — `/api/v1/documents`
 
-Both need `Authorization: Bearer <accessToken>`.
+All need `Authorization: Bearer <accessToken>`.
 
 ### `POST /`
-`multipart/form-data` with one PDF of at most 3 MB in the field `file`. The type is checked by name, MIME type and content.
+`multipart/form-data` with one file in the field `file`: `.docx`, `.pptx`, `.xlsx`, `.csv`, `.txt` or `.md` of at most 2 MB, or
+`.pdf`, `.jpg`, `.png` or `.webp` of at most 10 MB.
+The type is checked by name, MIME type and content. Old `.doc`, `.ppt` and `.xls` files must be saved in the newer format first.
 ```json
 // 202: saved, and processed in the background
 { "success": true, "message": "Document uploaded and processing",
   "data": { "document": { "id": "…", "fileName": "report.pdf", "mimeType": "application/pdf", "size": 48213, "status": "processing",
-                          "error": null, "pageCount": 0, "chunkCount": 0, "createdAt": "…" } } }
-// 413 over 3 MB · 415 not a PDF · 422 no file
-{ "success": false, "message": "File must be at most 3 MB", "errors": [{ "field": "file", "message": "File must be at most 3 MB" }] }
+                          "error": null, "unit": "page", "pageCount": 0, "chunkCount": 0, "createdAt": "…" } } }
+// 413 too large · 415 unsupported type · 422 no file
+{ "success": false, "message": "File must be at most 2 MB", "errors": [{ "field": "file", "message": "File must be at most 2 MB" }] }
 ```
 
 ### `GET /:documentId`
 The same `document`. Poll it until `status` is `ready`, or `failed` with the reason in `error`.
 
+### `GET /:documentId/file`
+The original file, as a download.
+
+### `DELETE /:documentId`
+Deletes the file, its record and its chunks, and removes it from its chat. Deleting a chat deletes its files too.
+
 ### Processing
 Text is extracted page by page and split into chunks of about 300 to 500 tokens (shorter if the page is), overlapping by up to
-50. A chunk never spans two pages. Each is embedded with Cohere and stored in `documentchunks` with its text, `document`,
-`user`, `fileName` and `pageNumber`. Scanned pages have no text and are not supported.
+50. A chunk never spans two pages. Table rows are never cut unless one is longer than a chunk, and a chunk that starts inside a
+table repeats the column names. PDF tables are rebuilt from the position of the text, and blank cells are written as `(blank)`. Each is embedded with Cohere and stored in `documentchunks` with its text, `document`,
+`user`, `fileName`, `unit` and `pageNumber`. 
+
+Images and scanned PDF pages are read with Cohere Parse (`parse-v5.1`), which costs $1 per 1,000 pages. A PDF page counts as
+scanned when it has little text and images cover much of it; at most 100 such pages per file. Pictures are described in words.
+
+`unit` says what `pageNumber` counts: `page` for PDFs, `slide` for PowerPoint, and `section` (up to 4,000 characters) for text
+files and spreadsheets. A Word file has no fixed pages: it uses the page breaks Word saved in it, which can differ slightly on another computer,
+or sections if there are none, as in files exported from Google Docs.
+
+Each spreadsheet row becomes a line that repeats the column names, like `Sales, row 12 — Region: North; Revenue: 120`, so it makes
+sense in any chunk. The names come from the first row with several cells, unless it holds amounts. Formulas give their last saved result.
 
 Files are saved in `backend/uploads`, or in `UPLOAD_DIR` if set; on hosts with a temporary disk, point it at a persistent one.
 Processing runs in the server process: documents interrupted by a restart are marked `failed` at the next start, so run only
 one server process per database.
+
+## Chat with documents
+
+`POST /api/v1/conversation` takes `documents`, a list of ids of `ready` documents to attach to the chat. They stay in that chat
+(at most 5, and a document is in one chat only); `GET /conversation/:conversationId/documents` lists them.
+
+The model gets two tools, only in chats with files: `searchDocuments` finds excerpts and `readDocumentPages` reads
+pages in order. Both see only the files of the chat. The model cites excerpts by number, and the server knows the page of each:
+
+```json
+// in the event stream, before the text that cites them
+{ "sources": [{ "number": 1, "document": "…", "fileName": "lease.pdf", "unit": "page", "pageNumber": 3, "excerpt": "…" }] }
+{ "chunk": "The notice period is 30 days [1]." }
+```
+
+`searchDocuments` is a hybrid search: Atlas Vector Search finds text by meaning, and Atlas Search finds exact names and codes.
+The two rankings are merged by place, and Cohere Rerank picks the best 8 of up to 50 excerpts. If one search or the reranker
+fails, the rest carries on without it. Without the `document_chunk_text` index, only the vector search finds anything.
+
+**Web searches in chats with files need the user's permission.** Such a chat holds private data (memory and files) and text that
+others may have written to trick the model, and a search text could carry that data out. The stream asks with the full search text,
+and waits up to 2 minutes for `POST /conversation/approvals/:approvalId` with `{ "allow": true }` or `false`:
+
+```json
+{ "approvals": [{ "id": "…", "query": "average notice period Germany" }] }   // all open questions; [] once answered
+```
+
+Open questions are kept in memory, so this too needs a single server process. In every chat the model gets only plain search from
+Tavily with nothing but a search text, not the other tools of its server, which can open any address.
+
+While a tool runs, the stream says so with `{ "status": "Searching lease.pdf…" }`, and with `{ "status": null }` once none is running.
+
+A user message keeps the files sent with it in `message.files`, and a reply the sources it cites in `message.sources`. Once a chat has used a file, it can no longer save memory, as
+the file could contain text written to trick the model.
+
+With Cohere as the chat model, a question about a file takes about 5 Cohere calls. A trial key allows 20 chat calls and 10 reranks a minute, and 1,000 calls
+a month. A production key does not raise this for Command A+: Cohere's sales team has to.
+
+## Endpoints — `/api/v1/memory`
+
+The user's long-term memory: up to 100 separate facts of at most 300 characters, sent to the model with every message. The user
+edits them on the memory page, and the model with its `saveFact`, `updateFact` and `deleteFact` tools. Each change touches one
+fact, so two chats can't overwrite each other. All need `Authorization: Bearer <accessToken>`.
+
+| Route | |
+|---|---|
+| `GET /` | `facts`, newest first, and `removed`: those the model deleted in the last 30 days |
+| `POST /` | Add `{ "text": "…" }`. 409 if it is already there or the memory is full |
+| `PATCH /:factId` | Change the text. Its earlier versions are deleted |
+| `DELETE /:factId` | Delete it for good |
+| `POST /:factId/restore` | Bring back a removed fact |
+
+```json
+// a fact; `history` holds up to 5 versions that the model replaced, oldest first
+{ "id": "…", "text": "User lives in Delhi.", "savedAt": "…", "savedBy": "assistant", "chat": { "id": "…", "title": "Moving" },
+  "history": [{ "text": "User lives in Pune.", "savedAt": "…", "savedBy": "user", "chat": null }], "removedAt": null }
+```
+
+Memory used to be one text for each user, in `contexts`. It is divided into facts when the user next opens a chat or the memory
+page. The old text stays in the database.
 
 ## Notes
 

@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { remarkCitations } from "../../lib/citations.js";
+import { Citation } from "./Citation.jsx";
 import { CheckIcon, CopyIcon } from "../../../../shared/ui/Icons.jsx";
 
 /** Fenced code block with a language label and a copy button. */
@@ -53,6 +55,7 @@ const components = {
   // one whose URL carries the user's data, and the browser would send it at once.
   img: ({ alt }) => <span className="text-muted">[image{alt ? `: ${alt}` : ""}]</span>,
   blockquote: ({ node, ...props }) => <blockquote className="my-4 border-l-2 border-line pl-4 text-muted" {...props} />,
+  cite: Citation,
   hr: () => <hr className="my-6 border-line" />,
   table: ({ node, ...props }) => (
     <div className="scroll-thin my-4 overflow-x-auto rounded-xl border border-line font-sans text-sm">
@@ -78,7 +81,7 @@ const components = {
 /** Render an assistant reply written in GitHub-flavoured Markdown. */
 export const Markdown = memo(function Markdown({ content }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkCitations]} components={components}>
       {content}
     </ReactMarkdown>
   );

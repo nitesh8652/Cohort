@@ -14,6 +14,9 @@ Object.assign(process.env, {
   GROQ_API_KEY: "test-groq-key",
   TAVILY_KEY: "tvly-test",
   COHERE_KEY: "test-cohere-key",
+  OPEN_AI_API_KEY: "test-cohere-key",
+  GPT_DAILY_TOKENS: "10000",
+  COMMAND_DAILY_MESSAGES: "7",
   LANGSMITH_TRACING: "false",
   LANGCHAIN_TRACING_V2: "false",
 });

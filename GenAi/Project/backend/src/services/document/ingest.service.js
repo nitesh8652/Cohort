@@ -10,10 +10,8 @@ import {
 } from "../../DAO/document.dao.js";
 import { AppError } from "../../utils/AppError.js";
 import { chunkPage } from "./chunk.service.js";
-import { readPages } from "./pdf.service.js";
-
-/** Compressed text can be far larger than the file. This is around 1,000 full pages. */
-const MAX_CHARACTERS = 3_000_000;
+import { fileTypeOf } from "./fileTypes.js";
+import { MAX_CHARACTERS, tooMuchText } from "./text.service.js";
 
 const embeddings = new CohereEmbeddings({
   model: "embed-v4.0", // 1536 dimensions, as set in the vector index
@@ -23,22 +21,24 @@ const embeddings = new CohereEmbeddings({
   maxRetries: 5,
 });
 
-/** Extract and chunk a PDF page by page, so every chunk belongs to exactly one page. */
-async function extractChunks(content) {
+/** Extract and chunk a file page by page, so every chunk belongs to exactly one page. */
+async function extractChunks(fileName, content) {
   const chunks = [];
   let pageCount = 0;
+  let unit = "page";
   let characters = 0;
-  for await (const { pageNumber, blocks } of readPages(content)) {
+  for await (const { pageNumber, blocks, unit: pageUnit = "page" } of fileTypeOf(fileName).read(content)) {
     pageCount = pageNumber;
+    unit = pageUnit;
     characters += blocks.reduce((sum, { text }) => sum + text.length, 0);
-    if (characters > MAX_CHARACTERS) throw new AppError(422, "This document has too much text. Please split it up.");
+    if (characters > MAX_CHARACTERS) throw tooMuchText();
     for (const text of chunkPage(blocks)) chunks.push({ pageNumber, text });
     await nextTick(); // let other requests run between pages
   }
   if (chunks.length === 0) {
-    throw new AppError(422, "No text was found in this document. Scanned pages are not supported.");
+    throw new AppError(422, "No text was found in this document.");
   }
-  return { pageCount, chunks };
+  return { unit, pageCount, chunks };
 }
 
 /** Reason to show the user; internal details stay in the log. */
@@ -53,25 +53,27 @@ function failureReason(error) {
  * Extract, chunk, embed and store a document, then mark it "ready" or
  * "failed". Never throws, as it runs after the response has been sent.
  * @param {import("../../types/document.js").UserDocumentFile} document
- * @param {Buffer} content The PDF.
+ * @param {Buffer} content The file.
  * @returns {Promise<void>}
  */
 export async function processDocument({ _id, user, fileName }, content) {
   try {
-    const { pageCount, chunks } = await extractChunks(content);
+    const { unit, pageCount, chunks } = await extractChunks(fileName, content);
     const vectors = await embeddings.embedDocuments(chunks.map(({ text }) => text));
     await saveChunks(
       chunks.map(({ pageNumber, text }, chunkIndex) => ({
         document: _id,
         user,
         fileName,
+        unit,
         pageNumber,
         chunkIndex,
         text,
         embedding: vectors[chunkIndex],
       })),
     );
-    await markDocumentReady(_id, { pageCount, chunkCount: chunks.length });
+    const exists = await markDocumentReady(_id, { unit, pageCount, chunkCount: chunks.length });
+    if (!exists) await deleteChunks([_id]); // deleted while it was being processed
   } catch (error) {
     console.error(`[document] ${_id} failed:`, error?.message ?? error);
     try {

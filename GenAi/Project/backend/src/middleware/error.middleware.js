@@ -11,11 +11,11 @@ import { AppError } from "../utils/AppError.js";
 /**
  * Map any thrown value to a status code, message and field errors.
  * @param {unknown} err The thrown value.
- * @returns {{ statusCode: number, message: string, errors: ApiFieldError[], known: boolean }}
+ * @returns {{ statusCode: number, message: string, errors: ApiFieldError[], code?: string, known: boolean }}
  */
 function classify(err) {
   if (err instanceof AppError) {
-    return { statusCode: err.statusCode, message: err.message, errors: err.errors, known: true };
+    return { statusCode: err.statusCode, message: err.message, errors: err.errors, code: err.code, known: true };
   }
 
   const anyErr = /** @type {any} */ (err);
@@ -75,14 +75,14 @@ export function errorHandler(err, req, res, next) {
     return;
   }
 
-  const { statusCode, message, errors, known } = classify(err);
+  const { statusCode, message, errors, code, known } = classify(err);
 
   if (!known) {
     console.error(`[${req.method} ${req.originalUrl}]`, err);
   }
 
   /** @type {ApiError} */
-  const body = { success: false, message, errors };
+  const body = { success: false, message, errors, ...(code && { code }) };
 
   if (env.NODE_ENV !== "production" && err instanceof Error && err.stack) {
     body.stack = err.stack;

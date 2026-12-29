@@ -12,6 +12,9 @@ import path from "node:path";
  * @property {number} TRUST_PROXY_HOPS     Reverse proxies in front of the server; 0 when there are none.
  * @property {string} UPLOAD_DIR           Folder for uploaded documents; `backend/uploads` by default.
  * @property {string} MONGODB_URI          MongoDB connection string.
+ * @property {string} [OPEN_AI_API_KEY]    Writes the replies with OpenAI; without it Cohere does.
+ * @property {number} GPT_DAILY_TOKENS     Tokens of visible text each user gets per day with OpenAI's model.
+ * @property {number} COMMAND_DAILY_MESSAGES Messages each user gets per day with Cohere's model.
  * @property {string} ACCESS_TOKEN_SECRET  Secret used to sign access tokens.
  * @property {string} REFRESH_TOKEN_SECRET Secret used to sign refresh tokens.
  */
@@ -44,6 +47,13 @@ if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
   throw new Error("TRUST_PROXY_HOPS must be a whole number, 0 or more");
 }
 
+/** A daily limit, or its default when not set. */
+function readLimit(key, fallback) {
+  const value = Number(process.env[key]?.trim() || fallback);
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${key} must be a whole number, 1 or more`);
+  return value;
+}
+
 if (process.env.ACCESS_TOKEN_SECRET === process.env.REFRESH_TOKEN_SECRET) {
   throw new Error("ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different");
 }
@@ -61,6 +71,9 @@ export const env = Object.freeze({
   ACCESS_TOKEN_SECRET: /** @type {string} */ (process.env.ACCESS_TOKEN_SECRET),
   REFRESH_TOKEN_SECRET: /** @type {string} */ (process.env.REFRESH_TOKEN_SECRET),
   GROQ_API_KEY: process.env.GROQ_API_KEY,
+  OPEN_AI_API_KEY: process.env.OPEN_AI_API_KEY?.trim() || undefined,
+  GPT_DAILY_TOKENS: readLimit("GPT_DAILY_TOKENS", 10_000),
+  COMMAND_DAILY_MESSAGES: readLimit("COMMAND_DAILY_MESSAGES", 7),
   TAVILY_KEY: process.env.TAVILY_KEY,
   COHERE_KEY: process.env.COHERE_KEY,
 });

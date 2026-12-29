@@ -1,9 +1,17 @@
 import { Tiktoken } from "js-tiktoken/lite";
 import o200kBase from "js-tiktoken/ranks/o200k_base";
+import { headerText, labelledRow, rowTexts } from "./table.service.js";
 
 /**
  * @typedef {import("../../types/document.js").Block} Block
- * @typedef {{ text: string, separator: string, heading: boolean, tokens: number }} Piece
+ * @typedef {Object} Piece
+ * @property {string} text
+ * @property {string} separator Goes before it, unless it starts a chunk.
+ * @property {boolean} heading Belongs with the text after it. Column names count as one.
+ * @property {number} tokens
+ * @property {boolean} [row] Table row, which is kept whole.
+ * @property {boolean} [isPart] Part of a row that is too long for a chunk.
+ * @property {string} [header] Column names to repeat when a chunk starts with this row.
  */
 
 /** Most tokens in a chunk, overlap included. */
@@ -26,6 +34,9 @@ const MAX_SENTENCE_TOKENS = 100;
 
 /** Characters per slice of a "word" that is too long, such as encoded data. */
 const SLICE_LENGTH = 30;
+
+/** Longer column names are not repeated above the rows, but written into each row. */
+const MAX_HEADER_TOKENS = 150;
 
 const tokenizer = new Tiktoken(o200kBase);
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
@@ -89,7 +100,32 @@ function splitPiece(piece) {
       separator: i === 0 ? piece.separator : "",
       heading: false,
       tokens: countTokens(text) + 1,
+      isPart: piece.row,
     }));
+}
+
+/** @returns {Piece} */
+const toPiece = (text, separator, rest) => ({ text, separator, heading: false, tokens: countTokens(text) + 1, ...rest });
+
+/** The column names and then each row as a piece. @returns {Piece[]} */
+function tablePieces(table) {
+  const names = headerText(table);
+  const nameTokens = countTokens(names);
+  const isRepeated = nameTokens <= MAX_HEADER_TOKENS;
+  const header = isRepeated ? names : "";
+  const longest = MAX_TOKENS - MARGIN_TOKENS - (header ? nameTokens : 0) - 1;
+  const rows = rowTexts(table).map((text, i) => {
+    const piece = toPiece(text, "\n", { row: true, header });
+    // A row that has to be cut needs its column names in every part.
+    return isRepeated && piece.tokens <= longest ? piece : toPiece(labelledRow(table, table.rows[i]), "\n", { row: true, header });
+  });
+  if (header) return [toPiece(names, "\n\n", { heading: true }), ...rows];
+  return rows.map((piece, i) => (i === 0 ? { ...piece, separator: "\n\n" } : piece));
+}
+
+/** @returns {Piece[]} */
+function toPieces({ text, heading, row, table }) {
+  return table ? tablePieces(table) : [toPiece(text, "\n\n", { heading, row, header: "" })];
 }
 
 /** The end of a chunk, repeated in the next: whole sentences if they fit, or else words. */
@@ -114,12 +150,14 @@ const join = (pieces) => pieces.map(({ separator, text }) => separator + text).j
  * Split one page into chunks of about 300 to 500 tokens, each starting with
  * the end of the one before. Chunks end at a paragraph or heading where they
  * can, and otherwise at a sentence. A page with less text is a single chunk.
+ * Table rows are kept whole, and a chunk that starts inside a table starts with
+ * the column names instead.
  * @param {Block[]} blocks Paragraphs and headings of the page.
  * @returns {string[]}
  */
 export function chunkPage(blocks) {
   /** @type {Piece[]} */
-  let queue = blocks.map(({ text, heading }) => ({ text, heading, separator: "\n\n", tokens: countTokens(text) + 1 }));
+  let queue = blocks.flatMap(toPieces);
   const chunks = [];
   let overlap = "";
 
@@ -135,10 +173,12 @@ export function chunkPage(blocks) {
     while (queue.length > 0) {
       const [next] = queue;
       if (!isLast && size > 0 && (size >= target || (next.heading && size >= MIN_TOKENS))) break;
+      // The column names are no longer in sight.
+      if (next.header && taken.at(-1)?.isPart) break;
       if (size + next.tokens <= limit) {
         taken.push(queue.shift());
         size += next.tokens;
-      } else if (size >= MIN_TOKENS) {
+      } else if (size >= MIN_TOKENS || (next.row && taken.some(({ heading }) => !heading))) {
         break;
       } else {
         queue = [...splitPiece(next), ...queue.slice(1)];
@@ -152,7 +192,9 @@ export function chunkPage(blocks) {
     // A paragraph that carries on needs a space; a new one keeps its blank line.
     const separator = taken[0].separator || " ";
     chunks.push(overlap ? overlap + separator + fresh : fresh);
-    overlap = overlapOf(fresh);
+    if (queue[0]?.row && queue[0].separator === "\n") overlap = queue[0].header;
+    // Never part of a row, which would look like a whole one.
+    else overlap = overlapOf(join(taken.slice(taken.findLastIndex(({ row }) => row) + 1)));
   }
   return chunks;
 }
