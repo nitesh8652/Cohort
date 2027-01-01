@@ -13,10 +13,12 @@ import path from "node:path";
  * @property {string} UPLOAD_DIR           Folder for uploaded documents; `backend/uploads` by default.
  * @property {string} MONGODB_URI          MongoDB connection string.
  * @property {string} [OPEN_AI_API_KEY]    Writes the replies with OpenAI; without it Cohere does.
- * @property {number} GPT_DAILY_TOKENS     Tokens of visible text each user gets per day with OpenAI's model.
- * @property {number} COMMAND_DAILY_MESSAGES Messages each user gets per day with Cohere's model.
+ * @property {number} GPT_DAILY_MESSAGES   Messages each user gets per day with OpenAI's model; a question and its reply each count as one.
+ * @property {number} COMMAND_DAILY_TOKENS Tokens of visible text each user gets per day with Cohere's model.
  * @property {string} ACCESS_TOKEN_SECRET  Secret used to sign access tokens.
  * @property {string} REFRESH_TOKEN_SECRET Secret used to sign refresh tokens.
+ * @property {string} [GMAIL_USER]         Gmail address that sends verification codes.
+ * @property {string} [GMAIL_APP_PASSWORD] App password of that account; without both, emails are printed instead.
  */
 
 const REQUIRED_KEYS = ["MONGODB_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET", "TAVILY_KEY", "COHERE_KEY"];
@@ -47,6 +49,19 @@ if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
   throw new Error("TRUST_PROXY_HOPS must be a whole number, 0 or more");
 }
 
+// Public address the server requests itself at, so Render doesn't put it to sleep. Render sets RENDER_EXTERNAL_URL.
+const keepAliveUrl = process.env.KEEP_ALIVE_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || undefined;
+if (keepAliveUrl && !/^https?:\/\/[^/\s]+/i.test(keepAliveUrl)) {
+  throw new Error("KEEP_ALIVE_URL must be a full http(s) address, like https://talkin-api.onrender.com");
+}
+
+// Verification emails. Without them the code is only printed, which would lock real users out.
+const gmailUser = process.env.GMAIL_USER?.trim() || undefined;
+const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "") || undefined; // Google shows it in groups of 4
+if (nodeEnv === "production" && (!gmailUser || !gmailAppPassword)) {
+  throw new Error("GMAIL_USER and GMAIL_APP_PASSWORD are needed in production, to send verification codes");
+}
+
 /** A daily limit, or its default when not set. */
 function readLimit(key, fallback) {
   const value = Number(process.env[key]?.trim() || fallback);
@@ -66,14 +81,17 @@ export const env = Object.freeze({
   PORT: port,
   NODE_ENV: /** @type {NodeEnv} */ (nodeEnv),
   TRUST_PROXY_HOPS: trustProxyHops,
+  GMAIL_USER: gmailUser,
+  GMAIL_APP_PASSWORD: gmailAppPassword,
+  KEEP_ALIVE_URL: keepAliveUrl,
   UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR?.trim() || path.join(import.meta.dirname, "../../uploads")),
   MONGODB_URI: /** @type {string} */ (process.env.MONGODB_URI),
   ACCESS_TOKEN_SECRET: /** @type {string} */ (process.env.ACCESS_TOKEN_SECRET),
   REFRESH_TOKEN_SECRET: /** @type {string} */ (process.env.REFRESH_TOKEN_SECRET),
   GROQ_API_KEY: process.env.GROQ_API_KEY,
   OPEN_AI_API_KEY: process.env.OPEN_AI_API_KEY?.trim() || undefined,
-  GPT_DAILY_TOKENS: readLimit("GPT_DAILY_TOKENS", 10_000),
-  COMMAND_DAILY_MESSAGES: readLimit("COMMAND_DAILY_MESSAGES", 7),
+  GPT_DAILY_MESSAGES: readLimit("GPT_DAILY_MESSAGES", 10),
+  COMMAND_DAILY_TOKENS: readLimit("COMMAND_DAILY_TOKENS", 10_000),
   TAVILY_KEY: process.env.TAVILY_KEY,
   COHERE_KEY: process.env.COHERE_KEY,
 });

@@ -8,12 +8,14 @@ import { httpClient } from "../../../shared/api/httpClient.js";
  * @property {string} id
  * @property {string} name
  * @property {string} email
+ * @property {boolean} emailVerified
  * @property {string} createdAt
  * @property {string} updatedAt
  *
  * @typedef {Object} Session
  * @property {PublicUser} user
  * @property {string} accessToken
+ * @property {boolean} [emailSent] Only after sign-up: whether the verification email went out.
  */
 
 /** Auth endpoints never trigger the refresh-and-retry interceptor. */
@@ -61,6 +63,22 @@ export function refreshSession() {
 /** @returns {Promise<null>} */
 export async function logoutUser() {
   const { data } = await httpClient.post("/auth/logout", undefined, noRefresh);
+  return data.data;
+}
+
+/**
+ * Check the emailed code.
+ * @param {string} code Six digits.
+ * @returns {Promise<{ user: PublicUser }>}
+ */
+export async function verifyEmailCode(code) {
+  const { data } = await httpClient.post("/auth/verify-email", { code });
+  return data.data;
+}
+
+/** Email a new code. @returns {Promise<{ sent: true }>} */
+export async function resendVerificationCode() {
+  const { data } = await httpClient.post("/auth/resend-verification");
   return data.data;
 }
 

@@ -20,6 +20,18 @@ export const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: true, minlength: 8, select: false },
     refreshToken: { type: String, default: null, select: false },
+    // `false` until the email is verified. Accounts from before verification don't have it, and count as verified.
+    emailVerified: { type: Boolean },
+    emailVerification: {
+      type: {
+        codeHash: String, // keyed hash, never the code itself
+        expiresAt: Date,
+        attempts: Number, // wrong and right guesses at this code
+        sentAt: Date, // `null` when the email failed, so a new code can be asked for at once
+      },
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true },
 );

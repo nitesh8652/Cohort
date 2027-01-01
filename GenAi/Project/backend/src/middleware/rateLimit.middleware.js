@@ -35,6 +35,16 @@ export const uploadRateLimit = rateLimit({
   handler: tooMany("You're uploading documents too quickly."),
 });
 
+/** At most 5 new verification codes per hour for each user; each is also a minute apart. Place after `authenticateUnverified`. */
+export const resendVerificationRateLimit = rateLimit({
+  windowMs: 60 * MINUTE_MS,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user.id,
+  handler: tooMany("You've asked for too many codes."),
+});
+
 /** Count only wrong credentials, so signing in normally never uses up the limit. */
 const failedLoginLimit = (options) =>
   rateLimit({

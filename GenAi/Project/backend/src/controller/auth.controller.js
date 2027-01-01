@@ -9,6 +9,7 @@ import {
 import { AppError } from "../utils/AppError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { isEmailVerified, resendVerificationCode, sendVerificationCode, verifyEmailCode } from "../services/auth/verification.service.js";
 import { issueTokenPair, REFRESH_TOKEN_MAX_AGE_MS, verifyRefreshToken } from "../utils/jwt.js";
 
 /**
@@ -42,6 +43,7 @@ function toPublicUser(user) {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
+    emailVerified: isEmailVerified(user),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -87,8 +89,31 @@ export const register = asyncHandler(async (req, res) => {
 
   const user = await createUser({ name, email, password });
   const accessToken = await startSession(res, user);
+  // Signed in either way: if the email failed, the user can ask for a new code.
+  const emailSent = await sendVerificationCode(user);
 
-  sendSuccess(res, 201, "Registration successful", { user: toPublicUser(user), accessToken });
+  sendSuccess(res, 201, "Registration successful", { user: toPublicUser(user), accessToken, emailSent });
+});
+
+/**
+ * `POST /api/v1/auth/verify-email` — check the emailed code.
+ * @type {import("express").RequestHandler}
+ * @throws {AppError} 400 when wrong or expired, 429 after too many wrong codes.
+ */
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const user = await verifyEmailCode(req.user, req.body.code);
+  sendSuccess(res, 200, "Email verified", { user: toPublicUser(user) });
+});
+
+/**
+ * `POST /api/v1/auth/resend-verification` — email a new code.
+ * @type {import("express").RequestHandler}
+ * @throws {AppError} 400 when already verified, 429 when asked again too soon.
+ */
+export const resendVerification = asyncHandler(async (req, res) => {
+  const sent = await resendVerificationCode(req.user);
+  if (!sent) throw new AppError(502, "We couldn't send the email. Please try again in a moment.");
+  sendSuccess(res, 200, "Verification code sent", { sent: true });
 });
 
 /**

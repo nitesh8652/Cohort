@@ -18,7 +18,14 @@ if (env.TRUST_PROXY_HOPS > 0) app.set("trust proxy", env.TRUST_PROXY_HOPS);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-if (env.NODE_ENV !== "test") app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+if (env.NODE_ENV !== "test") {
+  app.use(
+    morgan(env.NODE_ENV === "production" ? "combined" : "dev", {
+      // Health checks and keep-alive requests come every few minutes and would fill the log.
+      skip: (req) => req.originalUrl.startsWith("/api/v1/health"),
+    }),
+  );
+}
 
 app.use("/api/v1", apiRoutes);
 

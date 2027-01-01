@@ -25,7 +25,7 @@ const createCohereModel = () =>
  */
 export const chatModels = [
   ...(env.OPEN_AI_API_KEY
-    ? [{ id: "openai", name: "GPT-5.4 mini", model: createOpenAiModel(), limit: { unit: "tokens", amount: env.GPT_DAILY_TOKENS } }]
+    ? [{ id: "openai", name: "GPT-5.4 mini", model: createOpenAiModel(), limit: { unit: "messages", amount: env.GPT_DAILY_MESSAGES } }]
     : []),
-  { id: "cohere", name: "Command A+", model: createCohereModel(), limit: { unit: "messages", amount: env.COMMAND_DAILY_MESSAGES } },
+  { id: "cohere", name: "Command A+", model: createCohereModel(), limit: { unit: "tokens", amount: env.COMMAND_DAILY_TOKENS } },
 ];

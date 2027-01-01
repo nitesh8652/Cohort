@@ -162,6 +162,14 @@ UserModel.findByIdAndUpdate = (id, update) =>
     user?.set(update);
     return user ?? null;
   });
+UserModel.findOneAndUpdate = ({ _id, ...conditions }, { $inc = {} }) =>
+  query(() => {
+    const user = db.users.find((u) => same(u._id, _id));
+    const ok = Object.entries(conditions).every(([path, { $lt }]) => user?.get(path) < $lt);
+    if (!user || !ok) return null;
+    for (const [path, by] of Object.entries($inc)) user.set(path, (user.get(path) ?? 0) + by);
+    return user;
+  });
 // Only the driver call is faked, so validation and password hashing still run.
 UserModel.collection.insertOne = async (doc) => {
   db.users.push(UserModel.hydrate(doc));

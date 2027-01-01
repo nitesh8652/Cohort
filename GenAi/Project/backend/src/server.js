@@ -1,6 +1,7 @@
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { env } from "./config/env.js";
+import { startKeepAlive } from "./services/keepAlive.service.js";
 import { failInterruptedDocuments } from "./services/document/ingest.service.js";
 
 /**
@@ -16,6 +17,7 @@ async function start() {
     if (error) throw error;
     console.log(`downbot API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });
+  const stopKeepAlive = startKeepAlive();
 
   /**
    * Close the server and database connection, then exit.
@@ -23,6 +25,7 @@ async function start() {
    */
   const shutdown = (signal) => {
     console.log(`${signal} received, shutting down`);
+    stopKeepAlive();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);

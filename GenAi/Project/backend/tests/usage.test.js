@@ -27,56 +27,55 @@ afterEach(() => {
 });
 
 describe("daily limits", () => {
-  it("allow 7 messages with Command A+, and then only the other model", async () => {
+  it("allow 10 messages with GPT, questions and replies each counting, and then only the other model", async () => {
     const [ana, ben] = [signIn(), signIn()];
     const chat = addConversation(ana.user);
-    chatModel.turns = Array.from({ length: 9 }, () => DONE);
-    for (let i = 0; i < 7; i++) assert.equal((await send(ana.token, chat, "Hi", undefined, "cohere")).status, 200);
-    const refused = await send(ana.token, chat, "Hi", undefined, "cohere");
+    chatModel.turns = Array.from({ length: 7 }, () => DONE);
+    for (let i = 0; i < 5; i++) assert.equal((await send(ana.token, chat, "Hi", undefined, "openai")).status, 200);
+    const refused = await send(ana.token, chat, "Hi", undefined, "openai");
     assert.deepEqual([refused.status, refused.code], [429, "MODEL_LIMIT"]);
-    assert.match(refused.message, /Command A\+/);
-    assert.equal((await used(ana.user)).cohere, 7);
-    assert.equal((await send(ana.token, chat, "Hi", undefined, "openai")).status, 200);
-    assert.equal((await send(ben.token, addConversation(ben.user), "Hi", undefined, "cohere")).status, 200);
+    assert.match(refused.message, /GPT-5\.4 mini/);
+    assert.equal((await used(ana.user)).openai, 10);
+    assert.equal((await send(ana.token, chat, "Hi", undefined, "cohere")).status, 200);
+    assert.equal((await send(ben.token, addConversation(ben.user), "Hi", undefined, "openai")).status, 200);
   });
 
-  it("count the tokens of the message and the reply with GPT, and stop at the limit", async () => {
+  it("count the tokens of the message and the reply with Command A+, and stop at the limit", async () => {
     const { user, token } = signIn();
     chatModel.turns = [{ text: ["one two ", "three four"] }, DONE];
-    await send(token, addConversation(user), "alpha beta");
-    const { openai } = await used(user);
-    assert.ok(openai >= 6 && openai <= 8, String(openai));
+    await send(token, addConversation(user), "alpha beta", undefined, "cohere");
+    const { cohere } = await used(user);
+    assert.ok(cohere >= 6 && cohere <= 8, String(cohere));
 
-    addUsed(user, "openai", 0);
-    db.usage.find((u) => u.user === user.id).used = 9_999;
-    assert.equal((await send(token, addConversation(user), "alpha beta")).status, 200);
-    const over = (await used(user)).openai;
+    db.usage.find((u) => u.user === user.id && u.model === "cohere").used = 9_999;
+    assert.equal((await send(token, addConversation(user), "alpha beta", undefined, "cohere")).status, 200);
+    const over = (await used(user)).cohere;
     assert.ok(over >= 10_000);
-    assert.equal((await send(token, addConversation(user), "alpha beta")).code, "MODEL_LIMIT");
-    assert.equal((await used(user)).openai, over);
+    assert.equal((await send(token, addConversation(user), "alpha beta", undefined, "cohere")).code, "MODEL_LIMIT");
+    assert.equal((await used(user)).cohere, over);
   });
 
   it("keep nothing of a refused message, so it can be sent again", async () => {
     const { user, token } = signIn();
-    addUsed(user, "cohere", 7);
+    addUsed(user, "openai", 10);
     const document = addDocument(user, [[1, "Text."]]);
     const chats = db.conversations.length;
-    assert.equal((await send(token, null, "Hi", [document._id], "cohere")).status, 429);
+    assert.equal((await send(token, null, "Hi", [document._id], "openai")).status, 429);
     const chat = addConversation(user);
-    assert.equal((await send(token, chat, "Hi", [document._id], "cohere")).status, 429);
+    assert.equal((await send(token, chat, "Hi", [document._id], "openai")).status, 429);
     assert.equal(db.conversations.length, chats + 1);
     assert.deepEqual([messagesOf(chat).length, chat.documents.length, chatModel.requests.length], [0, 0, 0]);
     chatModel.turns = [DONE];
-    assert.equal((await send(token, chat, "Hi", [document._id], "openai")).status, 200);
+    assert.equal((await send(token, chat, "Hi", [document._id], "cohere")).status, 200);
   });
 
   it("give the last message to only one of two sent at once", async () => {
     const { user, token } = signIn();
-    addUsed(user, "cohere", 6);
+    addUsed(user, "openai", 8);
     chatModel.turns = [DONE, DONE];
-    const replies = await Promise.all([1, 2].map(() => send(token, addConversation(user), "Hi", undefined, "cohere")));
+    const replies = await Promise.all([1, 2].map(() => send(token, addConversation(user), "Hi", undefined, "openai")));
     assert.deepEqual(replies.map((r) => r.status).sort(), [200, 429]);
-    assert.equal((await used(user)).cohere, 7);
+    assert.equal((await used(user)).openai, 10);
   });
 
   it("don't count a message the model never answered, and say when Cohere itself refuses", async (t) => {
@@ -99,8 +98,8 @@ describe("daily limits", () => {
     t.mock.method(console, "error", () => {});
     const { user, token } = signIn();
     chatModel.turns = [{ text: ["one two three four five six seven eight"], then: "error" }];
-    assert.ok((await send(token, addConversation(user), "Hi")).error);
-    assert.ok((await used(user)).openai >= 9);
+    assert.ok((await send(token, addConversation(user), "Hi", undefined, "cohere")).error);
+    assert.ok((await used(user)).cohere >= 9);
   });
 
   it("refuse messages when the use can't be counted", async (t) => {
@@ -113,14 +112,14 @@ describe("daily limits", () => {
 
   it("start again at midnight in India", async (t) => {
     const { user } = signIn();
-    const cohere = chatModels.find(({ id }) => id === "cohere");
+    const gpt = chatModels.find(({ id }) => id === "openai");
     t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-29T23:59:00+05:30") });
-    for (let i = 0; i < 7; i++) await reserveUsage(user.id, cohere, "Hi");
-    await assert.rejects(reserveUsage(user.id, cohere, "Hi"), { statusCode: 429 });
+    for (let i = 0; i < 5; i++) await reserveUsage(user.id, gpt, "Hi");
+    await assert.rejects(reserveUsage(user.id, gpt, "Hi"), { statusCode: 429 });
     assert.equal((await getUsage(user.id)).resetsAt.toISOString(), "2026-12-29T18:30:00.000Z");
     t.mock.timers.setTime(Date.parse("2026-12-30T00:00:00+05:30"));
-    assert.equal((await used(user)).cohere, 0);
-    await reserveUsage(user.id, cohere, "Hi");
+    assert.equal((await used(user)).openai, 0);
+    await reserveUsage(user.id, gpt, "Hi");
   });
 });
 

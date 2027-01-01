@@ -13,6 +13,8 @@
  * @property {string} email
  * @property {string} [password]
  * @property {string | null} [refreshToken]
+ * @property {boolean} [emailVerified] `false` until verified; missing on accounts from before verification.
+ * @property {{ codeHash: string, expiresAt: Date, attempts: number, sentAt: Date | null } | null} [emailVerification] Not loaded by default.
  * @property {Date} createdAt
  * @property {Date} updatedAt
  */
@@ -47,6 +49,7 @@
  * @property {string} id
  * @property {string} name
  * @property {string} email
+ * @property {boolean} emailVerified
  * @property {Date} createdAt
  * @property {Date} updatedAt
  */

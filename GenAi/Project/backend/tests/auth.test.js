@@ -33,7 +33,7 @@ describe("accounts", () => {
     assert.equal(response.status, 201);
     const stored = db.users.find((user) => user.email === email);
     assert.match(stored.password, /^\$2[aby]\$/);
-    assert.deepEqual(Object.keys(body.data.user).sort(), ["createdAt", "email", "id", "name", "updatedAt"]);
+    assert.deepEqual(Object.keys(body.data.user).sort(), ["createdAt", "email", "emailVerified", "id", "name", "updatedAt"]);
     assert.match(setCookie, /HttpOnly/);
     assert.match(setCookie, /SameSite=Strict/);
   });

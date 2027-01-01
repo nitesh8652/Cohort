@@ -9,8 +9,8 @@ it("lets the user choose the model that writes the reply", async () => {
   const { token } = signIn();
   const { data } = await (await request("GET", "/conversation/models", { token })).json();
   assert.deepEqual(data.models, [
-    { id: "openai", name: "GPT-5.4 mini", usage: { unit: "tokens", limit: 10_000, used: 0 } },
-    { id: "cohere", name: "Command A+", usage: { unit: "messages", limit: 7, used: 0 } },
+    { id: "openai", name: "GPT-5.4 mini", usage: { unit: "messages", limit: 10, used: 0 } },
+    { id: "cohere", name: "Command A+", usage: { unit: "tokens", limit: 10_000, used: 0 } },
   ]);
 
   chatModel.turns = [1, 2, 3].map(() => ({ text: ["Hello."] }));

@@ -37,6 +37,14 @@ const LOGIN_MESSAGE = "Enter a valid email and password";
  * response does not disclose which credential was rejected.
  * @type {import("express-validator").ValidationChain[]}
  */
+/** Validation chain for `POST /auth/verify-email`: a 6-digit code. */
+export const verifyEmailValidator = [
+  body("code")
+    .isString().withMessage("Code is required").bail()
+    .trim()
+    .matches(/^\d{6}$/).withMessage("Enter the 6-digit code from the email"),
+];
+
 export const loginValidator = [
   body("email")
     .isString().withMessage(LOGIN_MESSAGE).bail()

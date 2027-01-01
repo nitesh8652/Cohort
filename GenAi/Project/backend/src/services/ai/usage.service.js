@@ -7,6 +7,7 @@ import { chatModels } from "./main.service.js";
  * Daily limits for each user and model. Tokens are those of the text the user
  * can see: their message and the reply. Instructions, history and file text
  * are sent to the model too, but would make the limit impossible to understand.
+ * With a limit in messages, the question and its reply each count as one.
  *
  * @typedef {(typeof chatModels)[number]} ChatModel
  */
@@ -39,7 +40,8 @@ export async function reserveUsage(userId, { id, name, limit }, content) {
   const { day, resetsAt } = today();
   const key = { user: userId, model: id, day };
   const expiresAt = new Date(resetsAt.getTime() + KEEP_DAYS * DAY_MS);
-  const amount = limit.unit === "messages" ? 1 : countTokens(content);
+  // A question and its reply are both counted now, so the last reply always fits.
+  const amount = limit.unit === "messages" ? 2 : countTokens(content);
 
   const used = await addUsage(key, amount, expiresAt);
   if (used - amount >= limit.amount) {

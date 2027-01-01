@@ -26,6 +26,12 @@ export async function connectDB() {
   return connection;
 }
 
+/** The database connection's state, in an object so tests can replace it. */
+export const database = {
+  /** @returns {boolean} Whether MongoDB is connected right now. */
+  isConnected: () => mongoose.connection.readyState === mongoose.ConnectionStates.connected,
+};
+
 /**
  * Close the Mongoose connection.
  * @returns {Promise<void>}

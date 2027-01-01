@@ -32,8 +32,8 @@ Uses Node's built-in test runner. The real app runs over HTTP; only MongoDB, the
 | `POST /auth/login` | 5 failed attempts per account and IP, 20 per IP, every 15 minutes |
 | `POST /auth/register` | 10 attempts per IP per hour |
 | `POST /conversation` | 10 messages per user per minute |
-| `POST /conversation`, GPT-5.4 mini | 10,000 tokens per user per day (`GPT_DAILY_TOKENS`) |
-| `POST /conversation`, Command A+ | 7 messages per user per day (`COMMAND_DAILY_MESSAGES`) |
+| `POST /conversation`, GPT-5.4 mini | 10 messages per user per day, questions and replies each counting as one (`GPT_DAILY_MESSAGES`) |
+| `POST /conversation`, Command A+ | 10,000 tokens per user per day (`COMMAND_DAILY_TOKENS`) |
 | `POST /documents` | 20 uploads per user per hour |
 
 **Behind a reverse proxy** (Render, Railway, Nginx, ...) set `TRUST_PROXY_HOPS` to the number of proxies in front of the
@@ -56,6 +56,33 @@ The user chooses the model that writes the replies in the message box: OpenAI's 
 default when `OPEN_AI_API_KEY` is set, or Cohere's `command-a-plus-05-2026`. `GET /conversation/models` lists them as `{ id, name }`,
 the default first, and `POST /conversation` takes the `id` as `model`. They are set up in `src/services/ai/main.service.js`. `COHERE_KEY` is needed
 either way, for embeddings, reranking and scans. Titles and summaries use Groq.
+
+## Email verification
+
+New accounts get a 6-digit code by email, valid for 10 minutes. Until it's entered, every route answers 403 with
+`"code": "EMAIL_NOT_VERIFIED"`, except `GET /auth/me`, `POST /auth/verify-email` (`{ "code": "123456" }`),
+`POST /auth/resend-verification`, refresh and logout. Accounts from before verification count as verified.
+
+- Each code allows 5 guesses; after that, the user asks for a new one. New codes at most once a minute and 5 an hour.
+- Only a keyed hash of the code is stored (`emailVerification` on the user, not loaded by default).
+- `POST /auth/register` also returns `emailSent`. If sending failed, the user is still signed up and can ask again at once.
+
+Emails go through Gmail with Nodemailer. Set `GMAIL_USER` (the address) and `GMAIL_APP_PASSWORD`: turn on 2-Step
+Verification in the Google account, then create one at https://myaccount.google.com/apppasswords. Gmail sends about 500
+emails a day. Both are required in production; without them, in development, each email is printed in the server log.
+
+## Deploying on Render
+
+- Set the **Health Check Path** to `/api/v1/health`. It needs no sign-in and answers 200 while the database is connected,
+  503 otherwise.
+- Set `TRUST_PROXY_HOPS=1` (see Rate limits).
+- **Keep-alive:** a free Render service sleeps after 15 minutes without requests, and the next visitor then waits up to a minute.
+  So the server requests its own `/api/v1/health` every 2 minutes. It uses `RENDER_EXTERNAL_URL`, which Render sets, so
+  there is nothing to set up; `KEEP_ALIVE_URL` overrides it. It must be the public address: requests to `localhost` don't
+  count. Locally neither is set, so it does nothing.
+- A free plan has 750 instance hours a month for all your free services together. One that never sleeps uses about 744.
+- A restart or redeploy still means a short wait. The free disk is emptied on every restart, so without a persistent disk
+  (`UPLOAD_DIR`) uploaded files are lost.
 
 ## Recall across chats
 

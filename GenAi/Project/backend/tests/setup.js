@@ -15,8 +15,8 @@ Object.assign(process.env, {
   TAVILY_KEY: "tvly-test",
   COHERE_KEY: "test-cohere-key",
   OPEN_AI_API_KEY: "test-cohere-key",
-  GPT_DAILY_TOKENS: "10000",
-  COMMAND_DAILY_MESSAGES: "7",
+  GPT_DAILY_MESSAGES: "10",
+  COMMAND_DAILY_TOKENS: "10000",
   LANGSMITH_TRACING: "false",
   LANGCHAIN_TRACING_V2: "false",
 });

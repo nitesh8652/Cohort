@@ -20,6 +20,9 @@ const initialState = {
   accessToken: null,
   /** @type {"idle" | "checking" | "authenticated" | "unauthenticated"} */
   status: "idle",
+  /** Whether sign-up's verification email went out; `null` when this session didn't start with a sign-up. */
+  /** @type {boolean | null} */
+  verificationEmailSent: null,
 };
 
 const authSlice = createSlice({
@@ -33,6 +36,7 @@ const authSlice = createSlice({
       state.user = action.payload.user;
       state.accessToken = action.payload.accessToken;
       state.status = "authenticated";
+      state.verificationEmailSent = action.payload.emailSent ?? null;
     },
     userUpdated(state, action) {
       state.user = action.payload;
@@ -40,6 +44,7 @@ const authSlice = createSlice({
     sessionEnded(state) {
       state.user = null;
       state.accessToken = null;
+      state.verificationEmailSent = null;
       state.status = "unauthenticated";
     },
   },
@@ -49,6 +54,7 @@ export const { sessionCheckStarted, sessionStarted, userUpdated, sessionEnded } 
 export default authSlice.reducer;
 
 export const selectAuthUser = (state) => state.auth.user;
+export const selectVerificationEmailSent = (state) => state.auth.verificationEmailSent;
 export const selectAccessToken = (state) => state.auth.accessToken;
 export const selectAuthStatus = (state) => state.auth.status;
 export const selectIsAuthenticated = (state) => state.auth.status === "authenticated";

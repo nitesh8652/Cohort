@@ -180,8 +180,11 @@ describe("chat access", () => {
     const { user, token } = signIn();
     const chat = addConversation(user);
     chatModel.turns = Array(11).fill(DONE);
-    for (let i = 0; i < 10; i++) assert.equal((await send(token, chat)).status, 200);
-    assert.equal((await send(token, chat)).status, 429);
+    // Command A+, as GPT's daily limit of 10 messages would be reached first.
+    for (let i = 0; i < 10; i++) assert.equal((await send(token, chat, "Hi", undefined, "cohere")).status, 200);
+    const limited = await send(token, chat, "Hi", undefined, "cohere");
+    assert.equal(limited.status, 429);
+    assert.notEqual(limited.code, "MODEL_LIMIT");
 
     const other = signIn();
     assert.equal((await send(other.token, addConversation(other.user))).status, 200);
