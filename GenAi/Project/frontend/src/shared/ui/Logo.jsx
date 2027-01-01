@@ -13,12 +13,12 @@ export function LogoMark({ className = "size-9" }) {
  */
 export function Logo({ inverted = false, className = "h-9" }) {
   if (inverted) {
-    return <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`w-auto ${className}`} />;
+    return <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`w-auto object-contain ${className}`} />;
   }
   return (
     <span className="inline-flex">
-      <img src="/talkin-logo-light.png" alt="TalkIn" draggable="false" className={`logo-on-light w-auto ${className}`} />
-      <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`logo-on-dark w-auto ${className}`} />
+      <img src="/talkin-logo-light.png" alt="TalkIn" draggable="false" className={`logo-on-light w-auto object-contain ${className}`} />
+      <img src="/talkin-logo-dark.png" alt="TalkIn" draggable="false" className={`logo-on-dark w-auto object-contain ${className}`} />
     </span>
   );
 }

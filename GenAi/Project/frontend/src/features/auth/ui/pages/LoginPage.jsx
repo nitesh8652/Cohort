@@ -10,7 +10,7 @@ export default function LoginPage() {
       subtitle="Sign in to pick up your conversations where you left off."
       footer={
         <>
-          New to talkin?{" "}
+          New to TalkIn?{" "}
           <Link to="/register" className="font-medium text-accent hover:text-accent-strong">
             Create an account
           </Link>

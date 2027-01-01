@@ -26,7 +26,7 @@ export function LoginForm() {
         name="password"
         type="password"
         autoComplete="current-password"
-        placeholder="Your password"
+        placeholder="Enter your password"
         value={values.password}
         onChange={handleChange}
         error={fieldErrors.password}
